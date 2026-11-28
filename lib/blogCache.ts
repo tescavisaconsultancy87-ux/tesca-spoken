@@ -11,6 +11,8 @@ export interface BlogPostItem {
   published: boolean;
   created_at: string;
   author_id?: string;
+  views?: number;
+  source_type?: string;
 }
 
 const STORAGE_CACHE_KEY = 'tesca_blog_posts_cache';

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Plus, Trash2, FileText, Eye, EyeOff, X, Calendar, User } from 'lucide-react';
+import { Search, Plus, Trash2, FileText, Eye, EyeOff, X, Calendar, User, Sparkles } from 'lucide-react';
 import { db } from '@/lib/db';
 import { supabase, ensureSupabaseClient } from '@/lib/supabaseClient';
+import { invalidateBlogCache } from '@/lib/blogCache';
 import RichTextEditor from '@/components/RichTextEditor';
 import { useAuth } from '@/context/AuthContext';
 import toast from '@/lib/toast';
@@ -31,6 +32,8 @@ interface BlogPost {
   published: boolean;
   created_at: string;
   author_id?: string;
+  views?: number;
+  source_type?: string;
 }
 
 const CATEGORIES = ['Spoken English', 'IELTS', 'PTE'] as const;
@@ -45,6 +48,7 @@ export default function BlogManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [autoPublishing, setAutoPublishing] = useState(false);
   const [deletePostId, setDeletePostId] = useState<string | null>(null);
 
   const loadPosts = async () => {
@@ -311,6 +315,40 @@ export default function BlogManager() {
     }
   };
 
+  const handleAutoPublishNow = async () => {
+    setAutoPublishing(true);
+    try {
+      await ensureSupabaseClient();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (supabase) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          headers['Authorization'] = `Bearer ${session.access_token}`;
+        }
+      }
+
+      const res = await fetch('/api/blogs/auto-publish', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ force: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to auto-publish post');
+      }
+      invalidateBlogCache();
+      toast.success(
+        json.post?.title ? `Published: "${json.post.title}"` : 'Auto-blog post published!',
+        'Auto-Blog Published'
+      );
+      await loadPosts();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to auto-publish blog post', 'Auto-Blog Error');
+    } finally {
+      setAutoPublishing(false);
+    }
+  };
+
   const getCategoryStyle = (cat?: string) => {
     switch (cat) {
       case 'IELTS':
@@ -346,13 +384,31 @@ export default function BlogManager() {
           <p className="text-xs text-gray-400 font-semibold mt-0.5">Create, edit, and publish blog posts</p>
         </div>
         {!isAdding && (
-          <button
-            onClick={openAdd}
-            className="inline-flex items-center justify-center gap-1.5 px-5 py-3 bg-primary hover:bg-primary-600 text-white rounded-xl text-xs font-bold transition-all shadow-soft self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            New Post
-          </button>
+          <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
+            {user?.role === 'admin' && (
+              <button
+                type="button"
+                onClick={handleAutoPublishNow}
+                disabled={autoPublishing}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-all disabled:opacity-60"
+                title="Generate and publish 1 unique trending post now (also runs automatically once per day)"
+              >
+                {autoPublishing ? (
+                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                {autoPublishing ? 'Generating...' : 'Auto-Post Now'}
+              </button>
+            )}
+            <button
+              onClick={openAdd}
+              className="inline-flex items-center justify-center gap-1.5 px-5 py-3 bg-primary hover:bg-primary-600 text-white rounded-xl text-xs font-bold transition-all shadow-soft"
+            >
+              <Plus className="h-4 w-4" />
+              New Post
+            </button>
+          </div>
         )}
       </div>
 
@@ -623,6 +679,15 @@ export default function BlogManager() {
                             : 'bg-amber-50 text-amber-700 border border-amber-100'
                         }`}>
                           {post.published ? 'Published' : 'Draft'}
+                        </span>
+                        {post.source_type === 'auto' && (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-100">
+                            Auto Daily
+                          </span>
+                        )}
+                        <span className="flex items-center gap-1" title="Total reads">
+                          <Eye className="h-3 w-3" />
+                          {post.views ?? 0} reads
                         </span>
                       </div>
                     </div>

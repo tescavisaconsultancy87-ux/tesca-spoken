@@ -10,6 +10,7 @@ import WaveDivider from '@/components/WaveDivider';
 import { db } from '@/lib/db';
 import { Calendar, User, ArrowLeft } from 'lucide-react';
 import Image from 'next/image';
+import BlogReaderStats from '@/components/BlogReaderStats';
 
 import { getCachedBlogPostBySlug, type BlogPostItem } from '@/lib/blogCache';
 
@@ -123,7 +124,7 @@ export default function BlogPostPage() {
                     {post.title}
                   </h1>
 
-                  <div className="flex items-center gap-4 text-sm text-ink-muted font-medium">
+                  <div className="flex items-center gap-4 flex-wrap text-sm text-ink-muted font-medium">
                     <span className="flex items-center gap-1.5">
                       <User className="h-4 w-4" />
                       {post.author}
@@ -136,6 +137,7 @@ export default function BlogPostPage() {
                         year: 'numeric',
                       })}
                     </span>
+                    <BlogReaderStats slug={post.slug} initialViews={post.views ?? 0} trackView />
                   </div>
                 </div>
               </div>

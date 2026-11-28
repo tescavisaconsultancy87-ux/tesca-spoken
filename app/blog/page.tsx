@@ -6,9 +6,10 @@ import Footer from '@/components/Footer';
 import FloatingActions from '@/components/FloatingActions';
 import WaveDivider from '@/components/WaveDivider';
 import { db } from '@/lib/db';
-import { Calendar, User, ArrowRight, Clock, Loader2 } from 'lucide-react';
+import { Calendar, User, ArrowRight, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import BlogReaderStats, { useLiveBlogReaders } from '@/components/BlogReaderStats';
 
 import {
   getCachedBlogPosts,
@@ -21,6 +22,7 @@ const CATEGORIES = ['Spoken English', 'IELTS', 'PTE'] as const;
 
 export default function BlogPage() {
   const [openingSlug, setOpeningSlug] = useState<string | null>(null);
+  const liveReadersBySlug = useLiveBlogReaders();
   const [posts, setPosts] = useState<BlogPostItem[]>(() => {
     if (typeof window !== 'undefined') {
       const cached = getCachedBlogPosts();
@@ -221,7 +223,7 @@ export default function BlogPage() {
                         </p>
                       </div>
 
-                      <div className="mt-5 pt-4 border-t border-slate-100">
+                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
                         {openingSlug === post.slug ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary animate-pulse">
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
@@ -233,6 +235,12 @@ export default function BlogPage() {
                             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
                           </span>
                         )}
+                        <BlogReaderStats
+                          slug={post.slug}
+                          initialViews={post.views ?? 0}
+                          liveCountOverride={liveReadersBySlug[post.slug] || 0}
+                          compact
+                        />
                       </div>
                     </div>
                   </Link>

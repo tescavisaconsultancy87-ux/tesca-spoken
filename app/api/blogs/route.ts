@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { verifyAuthAndRole, checkRateLimit, formatFriendlyError, getClientIp } from '@/lib/security';
+import { ensureDailyAutoBlog } from '@/lib/autoBlog';
 
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -74,12 +75,12 @@ async function generateUniqueSlug(adminClient: any, baseSlug: string, currentPos
   }
 }
 
-// Helper: Resilient insert handling optional author_id column
+// Helper: Resilient insert handling optional schema columns
 async function resilientInsert(adminClient: any, payload: Record<string, any>) {
   let result = await adminClient.from('blog_posts').insert(payload).select().single();
-  if (result.error && (result.error.code === 'PGRST204' || result.error.message?.includes('author_id'))) {
-    console.warn('[Blog API] author_id column not found in blog_posts, retrying insert without author_id...');
-    const { author_id, ...safePayload } = payload;
+  if (result.error && (result.error.code === 'PGRST204' || /author_id|source_type|views/i.test(result.error.message || ''))) {
+    console.warn('[Blog API] Optional column missing in blog_posts, retrying insert with core fields...');
+    const { author_id, source_type, views, ...safePayload } = payload;
     result = await adminClient.from('blog_posts').insert(safePayload).select().single();
   }
   return result;
@@ -110,6 +111,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Server database configuration missing.' }, { status: 500 });
     }
 
+    // Trigger daily auto-blog once per IST day if not already published today
+    try {
+      await ensureDailyAutoBlog(adminClient);
+    } catch (autoErr) {
+      console.warn('[Blog GET] Auto-publish check skipped:', autoErr);
+    }
+
     // Check if authenticated caller
     let callerUser: { id: string; email: string; role: 'student' | 'admin' | 'tutor'; name?: string } | undefined;
     const authHeader = request.headers.get('Authorization');
@@ -134,7 +142,7 @@ export async function GET(request: NextRequest) {
 
     // Admins see all posts (published + drafts)
     if (callerUser?.role === 'admin') {
-      return NextResponse.json(posts);
+      return NextResponse.json(posts, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     // Tutors see all published posts + their own drafts
@@ -147,12 +155,12 @@ export async function GET(request: NextRequest) {
         if (authorLower === callerUser!.email.toLowerCase()) return true;
         return false;
       });
-      return NextResponse.json(tutorPosts);
+      return NextResponse.json(tutorPosts, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     // Public / guest / student callers: only published posts
     const publicPosts = posts.filter((post: any) => post.published);
-    return NextResponse.json(publicPosts);
+    return NextResponse.json(publicPosts, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error: any) {
     console.error('[Blog GET] Error:', error);
     return NextResponse.json({ error: formatFriendlyError(error) }, { status: 500 });
@@ -242,6 +250,8 @@ export async function POST(request: NextRequest) {
       published: !!published,
       created_at: postDate,
       author_id: auth.user.id,
+      source_type: 'manual',
+      views: 0,
     };
 
     const { data, error } = await resilientInsert(adminClient, insertPayload);
