@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { Poppins, Inter } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 import { Suspense } from 'react';
@@ -16,21 +15,6 @@ import PostHogProvider from '@/components/PostHogProvider';
 const GTM_ID = 'GTM-524RC24K';
 const GA_ID = 'G-XM5S1GJJXV';
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || '';
-
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-poppins',
-  display: 'swap',
-});
-
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-inter',
-  display: 'swap',
-});
 
 export const viewport: Viewport = {
   themeColor: '#062426',
@@ -355,7 +339,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" className={`${poppins.variable} ${inter.variable}`}>
+    <html lang="en">
       <head>
         {/* LLM & AI Engine Discovery (AEO / GEO) */}
         <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM Summary" />
