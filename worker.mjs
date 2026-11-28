@@ -2,9 +2,7 @@ import openNextWorker from "./.open-next/worker.js";
 
 export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from "./.open-next/worker.js";
 
-const INTERNAL_CRON_TOKEN = crypto.randomUUID();
-
-export default {
+const worker = {
   async fetch(request, env, ctx) {
     // Strip internal cron header from untrusted external HTTP requests
     if (request.headers.has("x-internal-cron-token")) {
@@ -16,12 +14,14 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    globalThis.__TESCA_INTERNAL_CRON_TOKEN = INTERNAL_CRON_TOKEN;
+    // Generate random token inside handler (Cloudflare disallows RNG in global scope)
+    const cronToken = crypto.randomUUID();
+    globalThis.__TESCA_INTERNAL_CRON_TOKEN = cronToken;
 
     const cronRequest = new Request("https://tesca.co/api/blogs/auto-publish", {
       method: "GET",
       headers: {
-        "x-internal-cron-token": INTERNAL_CRON_TOKEN,
+        "x-internal-cron-token": cronToken,
         "x-cron-schedule": controller?.cron || "30 18 * * *",
       },
     });
@@ -38,3 +38,5 @@ export default {
     );
   },
 };
+
+export default worker;
