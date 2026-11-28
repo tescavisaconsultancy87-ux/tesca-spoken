@@ -30,11 +30,7 @@ interface ExistingPostRef {
   created_at?: string | null;
 }
 
-const AUTHOR_BY_CATEGORY: Record<BlogCategory, string> = {
-  'Spoken English': 'Meet Sir',
-  IELTS: 'Parth Sherathiya',
-  PTE: 'Bhumika Dhameliya',
-};
+const AUTO_BLOG_AUTHOR = 'TESCA Spoken English';
 
 // Curated verified Pexels cover photos (already permitted in next.config.ts)
 const COVER_POOL: Record<BlogCategory, string[]> = {
@@ -495,7 +491,6 @@ function renderArticleHtml(seed: TopicSeed, dateLabel: string): { excerpt: strin
   const safeTitle = escapeHtml(seed.title);
   const safeAngle = escapeHtml(seed.angle);
   const safeTakeaway = escapeHtml(seed.takeaway);
-  const author = AUTHOR_BY_CATEGORY[seed.category];
 
   const excerpt = `${seed.angle} A practical ${seed.category} breakdown published for ${dateLabel}.`.slice(0, 220);
 
@@ -510,7 +505,7 @@ function renderArticleHtml(seed: TopicSeed, dateLabel: string): { excerpt: strin
 
   const content = `<h2>Why This Matters Right Now (${escapeHtml(dateLabel)})</h2>
 <p>${safeAngle}</p>
-<p>In our daily coaching sessions at TESCA, ${escapeHtml(author)} sees learners make faster progress when they focus on repeatable habits instead of passive reading. Whether you are preparing for ${escapeHtml(seed.category)} milestones, overseas admissions, or workplace fluency, small daily adjustments compound quickly.</p>
+<p>In our daily coaching sessions at ${escapeHtml(AUTO_BLOG_AUTHOR)}, learners make faster progress when they focus on repeatable habits instead of passive reading. Whether you are preparing for ${escapeHtml(seed.category)} milestones, overseas admissions, or workplace fluency, small daily adjustments compound quickly.</p>
 
 <h3>What Usually Holds Learners Back</h3>
 <ul>
@@ -525,7 +520,7 @@ function renderArticleHtml(seed: TopicSeed, dateLabel: string): { excerpt: strin
 <h3>Quick Self-Check Before You Finish</h3>
 <p>Ask yourself after today’s practice: <em>Can I explain the core idea of "${safeTitle}" out loud in 60 seconds without stopping to translate?</em> If not, run the 3-step drill above once more tomorrow morning.</p>
 
-<blockquote><p><strong>TESCA Trainer Takeaway (${escapeHtml(author)}):</strong> ${safeTakeaway}</p></blockquote>`.trim();
+<blockquote><p><strong>${escapeHtml(AUTO_BLOG_AUTHOR)} Takeaway:</strong> ${safeTakeaway}</p></blockquote>`.trim();
 
   return { excerpt, content };
 }
@@ -699,7 +694,7 @@ export async function ensureDailyAutoBlog(
     slug: uniqueSlug,
     excerpt,
     content,
-    author: AUTHOR_BY_CATEGORY[selectedSeed.category],
+    author: AUTO_BLOG_AUTHOR,
     category: selectedSeed.category,
     image_url: pickCoverImage(selectedSeed.category, selectedSeed.key),
     published: true,
