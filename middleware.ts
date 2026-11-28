@@ -295,19 +295,16 @@ export function middleware(request: NextRequest) {
 
     if (matchedRole) {
       const targetRole = matchedRole.slice(1); // 'admin' | 'tutor' | 'student'
-      
-      // If we are already on the correct subdomain, redirect to the clean path (e.g. admin.tesca.co/admin/students -> admin.tesca.co/students)
-      if (subdomain === targetRole) {
-        const remainingPath = pathname.substring(matchedRole.length) || '/';
-        const redirectUrl = new URL(remainingPath, request.url);
-        return NextResponse.redirect(redirectUrl);
-      } else {
-        // Redirect to the correct subdomain
-        const remainingPath = pathname.substring(matchedRole.length) || '/';
-        const targetHost = isLocalhost 
-          ? `${targetRole}.localhost:${host.split(':')[1] || '3000'}` 
+
+      if (subdomain !== targetRole) {
+        // Redirect from main domain or mismatched subdomain to the role's subdomain.
+        // Keep the full role-prefixed path (except root /admin -> /) so /admin/blog and /admin/courses
+        // bypass any browser-cached redirects on /blog or /courses.
+        const targetPath = pathname === matchedRole ? '/' : pathname;
+        const targetHost = isLocalhost
+          ? `${targetRole}.localhost:${host.split(':')[1] || '3000'}`
           : `${targetRole}.tesca.co`;
-        return NextResponse.redirect(`${protocol}://${targetHost}${remainingPath}${request.nextUrl.search}`);
+        return NextResponse.redirect(`${protocol}://${targetHost}${targetPath}${request.nextUrl.search}`);
       }
     }
   }
@@ -319,25 +316,31 @@ export function middleware(request: NextRequest) {
   );
 
   if (isSubdomain && !isRewritten) {
+    const isAlreadyRolePrefixed =
+      pathname === `/${subdomain}` || pathname.startsWith(`/${subdomain}/`);
+
     // ─── Redirect public marketing routes on subdomains to canonical tesca.co ───
-    const PUBLIC_MARKETING_ROUTES = [
-      '/about',
-      '/courses',
-      '/blog',
-      '/contact',
-      '/faq',
-      '/terms',
-      '/privacy',
-      '/refund',
-      '/spoken-english-course',
-      '/spoken-english',
-      '/review-generator',
-      '/assessment',
-      '/branches',
-    ];
-    if (PUBLIC_MARKETING_ROUTES.some((route) => pathname === route || pathname.startsWith(route + '/'))) {
-      const targetHost = isLocalhost ? `localhost:${host.split(':')[1] || '3000'}` : 'tesca.co';
-      return NextResponse.redirect(`https://${targetHost}${pathname}${cleanSearch}`, 301);
+    // Note: /blog and /courses are active dashboard routes across admin, tutor, and student portals,
+    // so they must never be treated as public marketing redirects on role subdomains.
+    if (!isAlreadyRolePrefixed) {
+      const PUBLIC_MARKETING_ROUTES = [
+        '/about',
+        '/contact',
+        '/faq',
+        '/terms',
+        '/privacy',
+        '/refund',
+        '/spoken-english-course',
+        '/spoken-english',
+        '/review-generator',
+        '/assessment',
+        '/branches',
+      ];
+      if (PUBLIC_MARKETING_ROUTES.some((route) => pathname === route || pathname.startsWith(route + '/'))) {
+        const targetHost = isLocalhost ? `localhost:${host.split(':')[1] || '3000'}` : 'tesca.co';
+        const targetProto = isLocalhost ? protocol : 'https';
+        return NextResponse.redirect(`${targetProto}://${targetHost}${pathname}${cleanSearch}`, 301);
+      }
     }
 
     // If they request '/login', '/maintenance', '/forgot-password', '/reset-password', or '/change-password', let them access the shared pages
@@ -352,11 +355,12 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    // If logged in, internally rewrite the request to the subfolder path
-    // e.g. admin.tesca.co/students -> /admin/students?_rewritten=true
-    const targetUrl = new URL(`/${subdomain}${pathname}`, request.url);
-    targetUrl.searchParams.set('_rewritten', 'true');
-    return NextResponse.rewrite(targetUrl);
+    // Internally rewrite clean subdomain paths (e.g. admin.tesca.co/students -> /admin/students?_rewritten=true)
+    if (!isAlreadyRolePrefixed) {
+      const targetUrl = new URL(`/${subdomain}${pathname}`, request.url);
+      targetUrl.searchParams.set('_rewritten', 'true');
+      return NextResponse.rewrite(targetUrl);
+    }
   }
 
   // Fallback for paths on the main domain that are protected but not rewritten

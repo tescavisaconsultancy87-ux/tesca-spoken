@@ -57,8 +57,20 @@ export default function DashboardSidebar({ groups, role, open, onClose, isCollap
   };
 
   const isActive = (href: string) => {
-    if (href === `/${role}`) return pathname === `/${role}`;
-    return pathname.startsWith(href);
+    if (href === '/') return false;
+    if (href === `/${role}`) return pathname === `/${role}` || pathname === '/';
+    const subPath = href.replace(new RegExp(`^/${role}`), '') || '/';
+    return pathname.startsWith(href) || (subPath !== '/' && pathname.startsWith(subPath));
+  };
+
+  const getMainSiteHomeUrl = (): string | null => {
+    if (typeof window === 'undefined') return null;
+    const host = window.location.hostname.toLowerCase();
+    const port = window.location.port ? `:${window.location.port}` : '';
+    if (host === `${role}.tesca.co`) return 'https://tesca.co/';
+    if (host === `${role}.tescavisa.com`) return 'https://tesca.co/';
+    if (host === `${role}.localhost`) return `${window.location.protocol}//localhost${port}/`;
+    return null;
   };
 
   return (
@@ -128,9 +140,16 @@ export default function DashboardSidebar({ groups, role, open, onClose, isCollap
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        onClick={() => {
+                        onClick={(e) => {
                           onClose();
                           markAsRead(item.href);
+                          if (item.href === '/') {
+                            const mainHome = getMainSiteHomeUrl();
+                            if (mainHome) {
+                              e.preventDefault();
+                              window.location.href = mainHome;
+                            }
+                          }
                         }}
                         title={isCollapsed ? item.label : undefined}
                         className={`
