@@ -80,7 +80,8 @@ export async function POST(req: Request) {
     const highlight = sanitize(body.highlight || body.service, 50);
     const keyword = normalizeKeyword(body.keyword);
     const targetKeyword = resolveKeywordTarget(keyword);
-    const targetRegion = targetKeyword === 'gujarat' ? 'Gujarat' : 'Surat';
+    const keywordPhrase =
+      targetKeyword === 'gujarat' ? '#1 in Gujarat' : '#trending in India';
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
@@ -96,7 +97,7 @@ export async function POST(req: Request) {
 Strict Requirements:
 - Length: approximately 30 words (25 to 35 words).
 - Focus on practical spoken English, stage fear / hesitation removal, friendly patient trainers, and confidence.
-- Naturally include the exact phrase "#1 in ${targetRegion}" or "#1 spoken English institute in ${targetRegion}" inside the review.
+- Naturally include the exact phrase "${keywordPhrase}" inside the review.
 - Sound like a real student from Surat, warm, natural, and grateful. Avoid robotic marketing buzzwords.
 - Output ONLY the raw review text in English. Do not include quotes, titles, or notes.`;
 
@@ -106,7 +107,7 @@ Strict Requirements:
     const userPrompt = `Write an authentic 5-star Google review for TESCA Spoken English (${branch} Branch Surat).
 Course: ${userCourse}
 Highlight: ${userHighlight}
-Required keyword to include naturally: #1 in ${targetRegion}`;
+Required keyword to include naturally: ${keywordPhrase}`;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
@@ -140,12 +141,13 @@ Required keyword to include naturally: #1 in ${targetRegion}`;
       let rawReview = data.choices?.[0]?.message?.content?.trim() || '';
       rawReview = rawReview.replace(/^["'`]+|["'`]+$/g, '').trim();
 
-      if (
-        rawReview &&
-        (!new RegExp(`\\b${targetRegion}\\b`, 'i').test(rawReview) ||
-          !/#1|no\.?\s*1|best/i.test(rawReview))
-      ) {
-        rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Truly #1 in ${targetRegion}!`;
+      const hasRequiredKeyword =
+        targetKeyword === 'gujarat'
+          ? /\bGujarat\b/i.test(rawReview) && /#1|no\.?\s*1|best/i.test(rawReview)
+          : /#trending\s+in\s+india/i.test(rawReview);
+
+      if (rawReview && !hasRequiredKeyword) {
+        rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Truly ${keywordPhrase}!`;
       }
 
       const finalReview = rawReview || getFallbackReview(branch, keyword);

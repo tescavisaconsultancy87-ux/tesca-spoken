@@ -17,7 +17,7 @@ import {
   UserCheck,
   ShieldCheck,
   HeartHandshake,
-  Trophy,
+  TrendingUp,
   Star,
   LucideIcon,
 } from 'lucide-react';
@@ -227,7 +227,7 @@ const HIGHLIGHTS: Array<{
   },
 ];
 
-/* ── Keyword Highlight Options (Auto-includes Surat / Gujarat Keywords) ── */
+/* ── Keyword Highlight Options (Auto-includes India / Gujarat Keywords) ── */
 const KEYWORDS: Array<{
   value: KeywordOption;
   label: string;
@@ -243,10 +243,10 @@ const KEYWORDS: Array<{
     },
   },
   {
-    value: 'surat',
-    label: '#1 in Surat',
+    value: 'india',
+    label: '#trending in India',
     iconConfig: {
-      Component: Trophy,
+      Component: TrendingUp,
       color: '#D97706',
       hover: { y: -3, scale: 1.22, transition: { duration: 0.35 } },
     },
@@ -627,11 +627,11 @@ export default function ReviewGeneratorClient() {
               </div>
             </div>
 
-            {/* ── Section 4: Keyword Highlight (Auto-includes Surat / Gujarat Keywords) ── */}
+            {/* ── Section 4: Keyword Highlight (Auto-includes India / Gujarat Keywords) ── */}
             <div className="space-y-2">
               <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
                 4. KEYWORD HIGHLIGHT{' '}
-                <span className="text-slate-400 font-normal">(AUTO-INCLUDES SURAT / GUJARAT KEYWORDS)</span>
+                <span className="text-slate-400 font-normal">(AUTO-INCLUDES INDIA / GUJARAT KEYWORDS)</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {KEYWORDS.map((k) => {

@@ -1,23 +1,27 @@
-export type KeywordOption = 'auto' | 'surat' | 'gujarat';
+export type KeywordOption = 'auto' | 'india' | 'gujarat';
 
 export function normalizeKeyword(value: unknown): KeywordOption {
   if (typeof value !== 'string') return 'auto';
   const normalized = value.trim().toLowerCase();
-  if (normalized === 'surat' || normalized.includes('surat')) return 'surat';
-  if (normalized === 'gujarat' || normalized.includes('gujarat')) return 'gujarat';
+  if (normalized === 'india' || normalized.includes('india') || normalized.includes('trending')) {
+    return 'india';
+  }
+  if (normalized === 'gujarat' || normalized.includes('gujarat')) {
+    return 'gujarat';
+  }
   return 'auto';
 }
 
-export function resolveKeywordTarget(keyword: KeywordOption): 'surat' | 'gujarat' {
-  if (keyword === 'surat' || keyword === 'gujarat') return keyword;
-  return Math.random() < 0.5 ? 'surat' : 'gujarat';
+export function resolveKeywordTarget(keyword: KeywordOption): 'india' | 'gujarat' {
+  if (keyword === 'india' || keyword === 'gujarat') return keyword;
+  return Math.random() < 0.5 ? 'india' : 'gujarat';
 }
 
-const SURAT_TEMPLATES = [
-  'Joined TESCA Spoken English at the {branch} and my speaking confidence improved drastically. Friendly trainers focus on practical conversation rather than boring grammar rules. Truly the #1 spoken English institute in Surat!',
-  'Had an incredible learning experience at TESCA {branch}. Interactive group discussions and personal speaking practice removed my stage fear completely. Hands down #1 in Surat for spoken English!',
-  'Highly recommend TESCA {branch}—easily the #1 English speaking institute in Surat! Trainers explain concepts simply and help every student speak fluently without hesitation.',
-  'Enrolled at TESCA {branch} to improve my spoken English for job interviews. Personal attention and mock interviews proved why it is #1 in Surat. Grateful to the entire team!',
+const INDIA_TEMPLATES = [
+  'Joined TESCA Spoken English at the {branch} and my speaking confidence improved drastically. Friendly trainers focus on practical conversation rather than boring grammar rules. Truly #trending in India for spoken English!',
+  'Had an incredible learning experience at TESCA {branch}. Interactive group discussions and personal speaking practice removed my stage fear completely. No wonder TESCA is #trending in India!',
+  'Highly recommend TESCA {branch}—easily #trending in India for spoken English! Trainers explain concepts simply and help every student speak fluently without hesitation.',
+  'Enrolled at TESCA {branch} to improve my spoken English for job interviews. Personal attention and mock interviews showed why TESCA is #trending in India. Grateful to the entire team!',
 ];
 
 const GUJARAT_TEMPLATES = [
@@ -34,7 +38,7 @@ export function getFallbackReview(
   const branchLabel =
     branch && branch.toLowerCase() !== 'all' ? `${branch} branch` : 'Surat campus';
   const target = resolveKeywordTarget(keyword);
-  const templates = target === 'gujarat' ? GUJARAT_TEMPLATES : SURAT_TEMPLATES;
+  const templates = target === 'gujarat' ? GUJARAT_TEMPLATES : INDIA_TEMPLATES;
   const tmpl = templates[Math.floor(Math.random() * templates.length)];
   return tmpl.replace(/\{branch\}/g, branchLabel);
 }
