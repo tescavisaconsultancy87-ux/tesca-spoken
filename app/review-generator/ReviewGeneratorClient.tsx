@@ -17,8 +17,11 @@ import {
   UserCheck,
   ShieldCheck,
   HeartHandshake,
+  Trophy,
+  Star,
   LucideIcon,
 } from 'lucide-react';
+import { getFallbackReview, type KeywordOption } from '@/lib/reviewFallback';
 
 import type { TargetAndTransition } from 'framer-motion';
 
@@ -224,6 +227,41 @@ const HIGHLIGHTS: Array<{
   },
 ];
 
+/* ── Keyword Highlight Options (Auto-includes Surat / Gujarat Keywords) ── */
+const KEYWORDS: Array<{
+  value: KeywordOption;
+  label: string;
+  iconConfig: IconConfig;
+}> = [
+  {
+    value: 'auto',
+    label: 'Auto Mix',
+    iconConfig: {
+      Component: Sparkles,
+      color: '#7C3AED',
+      hover: { rotate: [0, 45, 0], scale: 1.25, transition: { duration: 0.4 } },
+    },
+  },
+  {
+    value: 'surat',
+    label: '#1 in Surat',
+    iconConfig: {
+      Component: Trophy,
+      color: '#D97706',
+      hover: { y: -3, scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'gujarat',
+    label: '#1 in Gujarat',
+    iconConfig: {
+      Component: Star,
+      color: '#F59E0B',
+      hover: { rotate: 72, scale: 1.25, transition: { duration: 0.35 } },
+    },
+  },
+];
+
 /* ── Open Source Animated High-Dimension Icon Component ── */
 function AnimatedOptionIcon({
   iconConfig,
@@ -253,32 +291,18 @@ function AnimatedOptionIcon({
   );
 }
 
-/* ── Tailored Spoken English Fallback Reviews per Branch ── */
-const SPOKEN_FALLBACKS = [
-  'Enrolled at TESCA {branch} branch to improve my spoken English for job interviews. The personal attention, mock interviews, and confidence-building sessions were fantastic. Grateful to the entire TESCA team!',
-  'Joined TESCA Spoken English at the {branch} branch and my speaking confidence improved drastically. The trainers are patient, friendly, and focus on practical conversation rather than boring grammar rules. Best spoken English classes in Surat!',
-  'Had an incredible learning experience at TESCA {branch} branch. The interactive group discussions and personal speaking practice helped me overcome my stage fear and hesitate less in daily English communication.',
-  'Highly recommend TESCA {branch} for spoken English! The faculty explains concepts simply and encourages everyone to speak without hesitation. My fluency and vocabulary improved noticeably in just a few weeks.',
-  'TESCA is hands down the best English speaking institute in Surat. Friendly trainers at the {branch} campus, supportive batchmates, and daily speaking activities made learning enjoyable and completely natural. 5-star coaching!',
-  'Very smooth and clear learning process. The team at TESCA {branch} was highly supportive, and their personalized speaking sessions helped me speak English with total confidence.',
-];
-
-function getLocalFallback(branchName: string): string {
-  const tmpl = SPOKEN_FALLBACKS[Math.floor(Math.random() * SPOKEN_FALLBACKS.length)];
-  return tmpl.replace(/\{branch\}/g, branchName);
-}
-
 export default function ReviewGeneratorClient() {
   const [selectedBranch, setSelectedBranch] = useState<string>('sarthana');
   const [selectedCourse, setSelectedCourse] = useState<string>('');
   const [selectedHighlight, setSelectedHighlight] = useState<string>('');
+  const [selectedKeyword, setSelectedKeyword] = useState<KeywordOption>('auto');
   const [reviewText, setReviewText] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copyStatus, setCopyStatus] = useState<string>('Ready to copy');
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const isInitialMount = useRef<boolean>(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const currentBranchObj = BRANCHES.find((b) => b.id === selectedBranch) || BRANCHES[0];
 
@@ -288,7 +312,12 @@ export default function ReviewGeneratorClient() {
       branchId = selectedBranch,
       course = selectedCourse,
       highlight = selectedHighlight,
+      keyword = selectedKeyword,
     ) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       setIsLoading(true);
       setCopyStatus('Generating...');
       setIsCopied(false);
@@ -300,20 +329,22 @@ export default function ReviewGeneratorClient() {
         const res = await fetch('/api/generate-review', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             mode: 'spoken',
             branch: branchObj.name,
             course: course || 'Spoken English',
             highlight: highlight || 'Fluency & Speaking',
+            keyword,
           }),
         });
 
         let generated = '';
         if (res.ok) {
           const data = await res.json();
-          generated = data.review?.trim() || getLocalFallback(branchObj.name);
+          generated = data.review?.trim() || getFallbackReview(branchObj.name, keyword);
         } else {
-          generated = getLocalFallback(branchObj.name);
+          generated = getFallbackReview(branchObj.name, keyword);
         }
 
         const elapsed = Date.now() - startTime;
@@ -322,24 +353,29 @@ export default function ReviewGeneratorClient() {
           await new Promise((resolve) => setTimeout(resolve, remainingDelay));
         }
 
+        if (controller.signal.aborted) return;
         setReviewText(generated);
-      } catch {
-        setReviewText(getLocalFallback(branchObj.name));
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setReviewText(getFallbackReview(branchObj.name, keyword));
       } finally {
-        setIsLoading(false);
-        setCopyStatus('Ready to copy');
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+          setCopyStatus('Ready to copy');
+        }
       }
     },
-    [selectedBranch, selectedCourse, selectedHighlight],
+    [selectedBranch, selectedCourse, selectedHighlight, selectedKeyword],
   );
 
   /* Auto-generate initial review on mount */
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      generateReview('sarthana', '', '');
-    }
-  }, [generateReview]);
+    void generateReview('sarthana', '', '', 'auto');
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ── Clipboard Copy Helper ── */
   const copyTextToClipboard = (text: string): boolean => {
@@ -406,19 +442,25 @@ export default function ReviewGeneratorClient() {
   /* ── Branch Pill Click ── */
   const handleBranchClick = (branchId: string) => {
     setSelectedBranch(branchId);
-    generateReview(branchId, selectedCourse, selectedHighlight);
+    generateReview(branchId, selectedCourse, selectedHighlight, selectedKeyword);
   };
 
   /* ── Course Pill Click ── */
   const handleCourseClick = (val: string) => {
     setSelectedCourse(val);
-    generateReview(selectedBranch, val, selectedHighlight);
+    generateReview(selectedBranch, val, selectedHighlight, selectedKeyword);
   };
 
   /* ── Highlight Pill Click ── */
   const handleHighlightClick = (val: string) => {
     setSelectedHighlight(val);
-    generateReview(selectedBranch, selectedCourse, val);
+    generateReview(selectedBranch, selectedCourse, val, selectedKeyword);
+  };
+
+  /* ── Keyword Pill Click ── */
+  const handleKeywordClick = (val: KeywordOption) => {
+    setSelectedKeyword(val);
+    generateReview(selectedBranch, selectedCourse, selectedHighlight, val);
   };
 
   return (
@@ -579,6 +621,48 @@ export default function ReviewGeneratorClient() {
                     >
                       <AnimatedOptionIcon iconConfig={h.iconConfig} isActive={active} />
                       <span className="font-semibold">{h.label}</span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ── Section 4: Keyword Highlight (Auto-includes Surat / Gujarat Keywords) ── */}
+            <div className="space-y-2">
+              <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
+                4. KEYWORD HIGHLIGHT{' '}
+                <span className="text-slate-400 font-normal">(AUTO-INCLUDES SURAT / GUJARAT KEYWORDS)</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {KEYWORDS.map((k) => {
+                  const active = selectedKeyword === k.value;
+                  return (
+                    <motion.button
+                      key={k.value}
+                      type="button"
+                      aria-pressed={active}
+                      initial="rest"
+                      whileHover="hover"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => handleKeywordClick(k.value)}
+                      style={
+                        active
+                          ? {
+                              backgroundColor: '#4f46e5',
+                              borderColor: '#4f46e5',
+                              color: '#ffffff',
+                              boxShadow: '0 4px 14px 0 rgba(79, 70, 229, 0.4)',
+                            }
+                          : undefined
+                      }
+                      className={`group flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer min-h-[44px] ${
+                        active
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : 'bg-slate-50/80 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
+                      }`}
+                    >
+                      <AnimatedOptionIcon iconConfig={k.iconConfig} isActive={active} />
+                      <span className="font-semibold">{k.label}</span>
                     </motion.button>
                   );
                 })}

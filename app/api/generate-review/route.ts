@@ -1,4 +1,9 @@
 import { NextResponse } from 'next/server';
+import {
+  getFallbackReview,
+  normalizeKeyword,
+  resolveKeywordTarget,
+} from '@/lib/reviewFallback';
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
@@ -39,21 +44,7 @@ function sanitize(str: unknown, maxLen = 50): string {
   return str
     .trim()
     .substring(0, maxLen)
-    .replace(/[^a-zA-Z0-9\s\-\.]/g, '');
-}
-
-// Spoken English authentic ~30-word human fallback templates with branch support
-function getFallbackReview(course = '', highlight = '', branch = 'Sarthana'): string {
-  const branchName = branch && branch.toLowerCase() !== 'all' ? `${branch} branch` : 'Surat campus';
-  const templates = [
-    `Joined TESCA Spoken English at the ${branchName} and my speaking confidence improved drastically. The trainers are patient, friendly, and focus on practical conversation rather than boring grammar rules. Best spoken English classes in Surat!`,
-    `Had an incredible learning experience at TESCA ${branchName}. The interactive group discussions and personal speaking practice helped me overcome my stage fear and hesitate less in daily English communication.`,
-    `Highly recommend TESCA ${branchName} for spoken English! The faculty explains concepts simply and encourages everyone to speak without hesitation. My fluency and vocabulary improved noticeably in just a few weeks.`,
-    `TESCA is hands down the best English speaking institute in Surat. Friendly trainers at the ${branchName}, supportive batchmates, and daily speaking activities made learning enjoyable and completely natural. 5-star coaching!`,
-    `Enrolled at TESCA ${branchName} to improve my spoken English for job interviews. The personal attention, mock interviews, and confidence-building sessions were fantastic. Grateful to the entire TESCA team!`,
-    `Outstanding coaching at TESCA ${branchName}! The atmosphere is very positive and motivating. The trainers make sure every student gets ample speaking time during class. Highly satisfied with my progress.`,
-  ];
-  return templates[Math.floor(Math.random() * templates.length)];
+    .replace(/[^a-zA-Z0-9\s\-\.#]/g, '');
 }
 
 export async function POST(req: Request) {
@@ -87,10 +78,13 @@ export async function POST(req: Request) {
     const branch = sanitize(body.branch, 40) || 'Sarthana';
     const course = sanitize(body.course || body.category, 50);
     const highlight = sanitize(body.highlight || body.service, 50);
+    const keyword = normalizeKeyword(body.keyword);
+    const targetKeyword = resolveKeywordTarget(keyword);
+    const targetRegion = targetKeyword === 'gujarat' ? 'Gujarat' : 'Surat';
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
-      const fallback = getFallbackReview(course, highlight, branch);
+      const fallback = getFallbackReview(branch, keyword);
       return NextResponse.json(
         { review: fallback, source: 'fallback' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
@@ -102,6 +96,7 @@ export async function POST(req: Request) {
 Strict Requirements:
 - Length: approximately 30 words (25 to 35 words).
 - Focus on practical spoken English, stage fear / hesitation removal, friendly patient trainers, and confidence.
+- Naturally include the exact phrase "#1 in ${targetRegion}" or "#1 spoken English institute in ${targetRegion}" inside the review.
 - Sound like a real student from Surat, warm, natural, and grateful. Avoid robotic marketing buzzwords.
 - Output ONLY the raw review text in English. Do not include quotes, titles, or notes.`;
 
@@ -110,7 +105,8 @@ Strict Requirements:
 
     const userPrompt = `Write an authentic 5-star Google review for TESCA Spoken English (${branch} Branch Surat).
 Course: ${userCourse}
-Highlight: ${userHighlight}`;
+Highlight: ${userHighlight}
+Required keyword to include naturally: #1 in ${targetRegion}`;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
@@ -144,7 +140,15 @@ Highlight: ${userHighlight}`;
       let rawReview = data.choices?.[0]?.message?.content?.trim() || '';
       rawReview = rawReview.replace(/^["'`]+|["'`]+$/g, '').trim();
 
-      const finalReview = rawReview || getFallbackReview(course, highlight, branch);
+      if (
+        rawReview &&
+        (!new RegExp(`\\b${targetRegion}\\b`, 'i').test(rawReview) ||
+          !/#1|no\.?\s*1|best/i.test(rawReview))
+      ) {
+        rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Truly #1 in ${targetRegion}!`;
+      }
+
+      const finalReview = rawReview || getFallbackReview(branch, keyword);
 
       return NextResponse.json(
         { review: finalReview, source: 'ai' },
@@ -153,7 +157,7 @@ Highlight: ${userHighlight}`;
     } catch {
       clearTimeout(timeout);
       return NextResponse.json(
-        { review: getFallbackReview(course, highlight, branch), source: 'fallback_error' },
+        { review: getFallbackReview(branch, keyword), source: 'fallback_error' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
     }
