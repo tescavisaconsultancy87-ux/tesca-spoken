@@ -7,6 +7,14 @@ import {
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
+const DESI_SPOKEN_PERSONAS = [
+  'A Surat college student who used to have stage fear and hesitation, happy that trainers make everyone speak from day one without judging.',
+  'A job seeker / working professional who needed better interview & office English and loved the mock interviews and practical daily practice.',
+  'A practical student who hates boring grammar ratta/bookish rules and likes that sir and ma\'am focus on real conversation and group discussions.',
+  'A student writing in warm, slightly casual Hinglish/Desi English (using 1-2 natural everyday words like "stage fear nikla", "hesitation khatam", "bahot friendly", "ekdum practical", or "dil se thank you") while staying super clear.',
+  'A student who joined after a friend\'s suggestion in Surat and is genuinely relieved by the supportive batch atmosphere and personal attention.',
+];
+
 // Rate Limiting: 12 requests per 10 minutes per IP
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 12;
@@ -85,7 +93,7 @@ export async function POST(req: Request) {
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
-      const fallback = getFallbackReview(branch, keyword);
+      const fallback = getFallbackReview(branch, keyword, course, highlight);
       return NextResponse.json(
         { review: fallback, source: 'fallback' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
@@ -93,20 +101,26 @@ export async function POST(req: Request) {
     }
 
     // 5. Groq LPU Llama 3.3 70B Generation
-    const systemPrompt = `You are a real student writing an authentic, positive 5-star Google Review for "TESCA Spoken English Institute (${branch} Branch)" in Surat, Gujarat.
-Strict Requirements:
-- Length: approximately 30 words (25 to 35 words).
-- Focus on practical spoken English, stage fear / hesitation removal, friendly patient trainers, and confidence.
-- Naturally include the exact phrase "${keywordPhrase}" inside the review.
-- Sound like a real student from Surat, warm, natural, and grateful. Avoid robotic marketing buzzwords.
-- Output ONLY the raw review text in English. Do not include quotes, titles, or notes.`;
-
+    const persona =
+      DESI_SPOKEN_PERSONAS[Math.floor(Math.random() * DESI_SPOKEN_PERSONAS.length)];
     const userCourse = course && course.toLowerCase() !== 'all' ? course : 'Spoken English & Fluency';
     const userHighlight = highlight && highlight.toLowerCase() !== 'all' ? highlight : 'Confidence & Hesitation Removal';
 
-    const userPrompt = `Write an authentic 5-star Google review for TESCA Spoken English (${branch} Branch Surat).
+    const systemPrompt = `You write genuine Google Maps reviews for "TESCA Spoken English Institute (${branch} Branch)" in Surat, Gujarat, India, sounding exactly like a real Indian/Gujarati student typing on their phone.
+
+Voice & Desi Style Rules:
+- Sound 100% human, warm, and natural Indian English (or light Hinglish if the persona calls for it). Use everyday Indian phrasing like "from day one", "stage fear", "hesitation", "no boring grammar rules", "sir and ma'am", "personal attention", "mock interviews", "group discussions", "no tension", "100% recommend".
+- Length: 28 to 44 words (2 to 4 short/medium sentences with natural conversational rhythm).
+- Naturally include the exact phrase "${keywordPhrase}" near the end or middle without sounding like a spammy ad.
+
+STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
+- "Truly", "Hands down", "Look no further", "incredible learning experience", "improved drastically", "seamless", "stress-free", "hassle-free", "elevate", "testament", "navigated", "comprehensive", "tailored", "game changer", "top-notch", "exceeded expectations", "journey", "Grateful to the entire team", or em-dashes (—).
+- Output ONLY the raw review text. Do not include quotes, titles, hashtags (other than ${keywordPhrase}), or helper notes.`;
+
+    const userPrompt = `Write one unique, natural desi-style 5-star Google review for TESCA Spoken English (${branch} Branch Surat).
 Course: ${userCourse}
 Highlight: ${userHighlight}
+Reviewer Vibe / Persona: ${persona}
 Required keyword to include naturally: ${keywordPhrase}`;
 
     const controller = new AbortController();
@@ -125,7 +139,7 @@ Required keyword to include naturally: ${keywordPhrase}`;
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-          temperature: 0.85,
+          temperature: 0.92,
           max_tokens: 150,
         }),
         signal: controller.signal,
@@ -139,7 +153,7 @@ Required keyword to include naturally: ${keywordPhrase}`;
 
       const data = await res.json();
       let rawReview = data.choices?.[0]?.message?.content?.trim() || '';
-      rawReview = rawReview.replace(/^["'`]+|["'`]+$/g, '').trim();
+      rawReview = rawReview.replace(/^["'`“”]+|["'`“”]+$/g, '').trim();
 
       const hasRequiredKeyword =
         targetKeyword === 'gujarat'
@@ -147,10 +161,10 @@ Required keyword to include naturally: ${keywordPhrase}`;
           : /#trending\s+in\s+india/i.test(rawReview);
 
       if (rawReview && !hasRequiredKeyword) {
-        rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Truly ${keywordPhrase}!`;
+        rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Easily ${keywordPhrase}!`;
       }
 
-      const finalReview = rawReview || getFallbackReview(branch, keyword);
+      const finalReview = rawReview || getFallbackReview(branch, keyword, course, highlight);
 
       return NextResponse.json(
         { review: finalReview, source: 'ai' },
@@ -159,7 +173,7 @@ Required keyword to include naturally: ${keywordPhrase}`;
     } catch {
       clearTimeout(timeout);
       return NextResponse.json(
-        { review: getFallbackReview(branch, keyword), source: 'fallback_error' },
+        { review: getFallbackReview(branch, keyword, course, highlight), source: 'fallback_error' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
     }

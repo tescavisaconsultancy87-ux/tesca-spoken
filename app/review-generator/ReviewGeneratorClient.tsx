@@ -342,9 +342,9 @@ export default function ReviewGeneratorClient() {
         let generated = '';
         if (res.ok) {
           const data = await res.json();
-          generated = data.review?.trim() || getFallbackReview(branchObj.name, keyword);
+          generated = data.review?.trim() || getFallbackReview(branchObj.name, keyword, course, highlight);
         } else {
-          generated = getFallbackReview(branchObj.name, keyword);
+          generated = getFallbackReview(branchObj.name, keyword, course, highlight);
         }
 
         const elapsed = Date.now() - startTime;
@@ -357,7 +357,7 @@ export default function ReviewGeneratorClient() {
         setReviewText(generated);
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setReviewText(getFallbackReview(branchObj.name, keyword));
+        setReviewText(getFallbackReview(branchObj.name, keyword, course, highlight));
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
