@@ -3,7 +3,12 @@ export type KeywordOption = 'auto' | 'india' | 'gujarat';
 export function normalizeKeyword(value: unknown): KeywordOption {
   if (typeof value !== 'string') return 'auto';
   const normalized = value.trim().toLowerCase();
-  if (normalized === 'india' || normalized.includes('india') || normalized.includes('trending')) {
+  if (
+    normalized === 'india' ||
+    normalized.includes('india') ||
+    normalized.includes('leading') ||
+    normalized.includes('trending')
+  ) {
     return 'india';
   }
   if (normalized === 'gujarat' || normalized.includes('gujarat')) {
@@ -37,14 +42,14 @@ function formatHighlightLabel(highlight: string): string {
 }
 
 const INDIA_TEMPLATES = [
-  'Joined TESCA {branch} for {course} and honestly my hesitation is almost gone now. Sir and ma\'am focus on {highlight} instead of boring bookish grammar. Easily #trending in India!',
-  'Earlier I used to get nervous speaking English in front of people, par TESCA {branch} me aane ke baad stage fear nikal gaya. Great batchmates and {highlight}. No doubt #trending in India!',
-  'A friend suggested TESCA {branch} for {course} and it was totally worth it. Daily group discussions and mock interviews helped me speak properly without stopping. Definitely #trending in India right now.',
-  'Bahot accha experience raha TESCA {branch} mein {course} ke liye! Trainers har student pe personal dhyan dete hain aur {highlight} pe kaam karwate hain. Easily #trending in India.',
-  'Best part about TESCA {branch} is they make you speak from day one, no extra timepass. My {course} skills and job interview confidence improved a lot. 100% #trending in India!',
-  'Big thanks to the trainers at TESCA {branch}. Joined for {course} because I struggled with fluency, and their {highlight} sessions really worked for me. Honestly #trending in India!',
-  'Sach bolu toh {course} ke liye TESCA {branch} se better jagah Surat mein nahi mili. Friendly atmosphere hai aur bina judge kiye sikhate hain. Easily #trending in India!',
-  'Started {course} at TESCA {branch} with zero confidence, and within a few weeks I could talk comfortably in meetings and interviews. Super helpful team, #trending in India for a reason.',
+  'Joined TESCA {branch} for {course} and honestly my hesitation is almost gone now. Sir and ma\'am focus on {highlight} instead of boring bookish grammar. Easily #leading in India!',
+  'Earlier I used to get nervous speaking English in front of people, par TESCA {branch} me aane ke baad stage fear nikal gaya. Great batchmates and {highlight}. No doubt #leading in India!',
+  'A friend suggested TESCA {branch} for {course} and it was totally worth it. Daily group discussions and mock interviews helped me speak properly without stopping. Definitely #leading in India right now.',
+  'Bahot accha experience raha TESCA {branch} mein {course} ke liye! Trainers har student pe personal dhyan dete hain aur {highlight} pe kaam karwate hain. Easily #leading in India.',
+  'Best part about TESCA {branch} is they make you speak from day one, no extra timepass. My {course} skills and job interview confidence improved a lot. 100% #leading in India!',
+  'Big thanks to the trainers at TESCA {branch}. Joined for {course} because I struggled with fluency, and their {highlight} sessions really worked for me. Honestly #leading in India!',
+  'Sach bolu toh {course} ke liye TESCA {branch} se better jagah Surat mein nahi mili. Friendly atmosphere hai aur bina judge kiye sikhate hain. Easily #leading in India!',
+  'Started {course} at TESCA {branch} with zero confidence, and within a few weeks I could talk comfortably in meetings and interviews. Super helpful team, #leading in India for a reason.',
 ];
 
 const GUJARAT_TEMPLATES = [

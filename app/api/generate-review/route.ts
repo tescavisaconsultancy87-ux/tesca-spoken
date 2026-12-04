@@ -89,7 +89,7 @@ export async function POST(req: Request) {
     const keyword = normalizeKeyword(body.keyword);
     const targetKeyword = resolveKeywordTarget(keyword);
     const keywordPhrase =
-      targetKeyword === 'gujarat' ? '#1 in Gujarat' : '#trending in India';
+      targetKeyword === 'gujarat' ? '#1 in Gujarat' : '#leading in India';
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
@@ -158,7 +158,7 @@ Required keyword to include naturally: ${keywordPhrase}`;
       const hasRequiredKeyword =
         targetKeyword === 'gujarat'
           ? /\bGujarat\b/i.test(rawReview) && /#1|no\.?\s*1|best/i.test(rawReview)
-          : /#trending\s+in\s+india/i.test(rawReview);
+          : /#leading\s+in\s+india/i.test(rawReview);
 
       if (rawReview && !hasRequiredKeyword) {
         rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Easily ${keywordPhrase}!`;

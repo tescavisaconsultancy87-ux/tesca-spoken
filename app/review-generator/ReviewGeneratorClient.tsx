@@ -244,7 +244,7 @@ const KEYWORDS: Array<{
   },
   {
     value: 'india',
-    label: '#trending in India',
+    label: '#leading in India',
     iconConfig: {
       Component: TrendingUp,
       color: '#D97706',
