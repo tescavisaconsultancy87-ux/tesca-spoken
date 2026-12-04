@@ -11,7 +11,9 @@ const DESI_SPOKEN_PERSONAS = [
   'A Surat college student who used to have stage fear and hesitation, happy that trainers make everyone speak from day one without judging.',
   'A job seeker / working professional who needed better interview & office English and loved the mock interviews and practical daily practice.',
   'A practical student who hates boring grammar ratta/bookish rules and likes that sir and ma\'am focus on real conversation and group discussions.',
-  'A student writing in warm, slightly casual Hinglish/Desi English (using 1-2 natural everyday words like "stage fear nikla", "hesitation khatam", "bahot friendly", "ekdum practical", or "dil se thank you") while staying super clear.',
+  'A student writing in warm, slightly casual Hinglish (Hindi + English in Roman script, e.g. "stage fear nikla", "hesitation khatam", "bahot friendly", "ekdum practical", or "dil se thank you") while staying super clear.',
+  'A Surat student writing in natural Gujlish (Gujarati + English in Roman script, e.g. "bahu j saras", "dar vagar English bolu chhu", "sir ane ma\'am", "personal attention aape chhe", "stage fear nikli gayo", "koi judge nathi kartu") while staying easy to read.',
+  'A Gujarati business owner or college student writing warmly in Gujlish + English about how comfortable the classroom atmosphere is and how daily practice helped.',
   'A student who joined after a friend\'s suggestion in Surat and is genuinely relieved by the supportive batch atmosphere and personal attention.',
 ];
 
@@ -109,7 +111,10 @@ export async function POST(req: Request) {
     const systemPrompt = `You write genuine Google Maps reviews for "TESCA Spoken English Institute (${branch} Branch)" in Surat, Gujarat, India, sounding exactly like a real Indian/Gujarati student typing on their phone.
 
 Voice & Desi Style Rules:
-- Sound 100% human, warm, and natural Indian English (or light Hinglish if the persona calls for it). Use everyday Indian phrasing like "from day one", "stage fear", "hesitation", "no boring grammar rules", "sir and ma'am", "personal attention", "mock interviews", "group discussions", "no tension", "100% recommend".
+- Sound 100% human, warm, and authentic to Surat, Gujarat. Depending on the Reviewer Vibe / Persona, write in either:
+  1) Natural Indian English ("from day one", "stage fear", "hesitation", "no boring grammar rules", "sir and ma'am", "personal attention", "mock interviews", "group discussions", "no tension"),
+  2) Light Hinglish (Hindi + English in Roman script, e.g. "bahot friendly", "hesitation khatam", "ekdum practical", "dil se thank you"), OR
+  3) Light Gujlish (Gujarati + English in Roman script, e.g. "bahu j saras", "dar vagar bolu chhu", "personal attention aape chhe", "stage fear nikli gayo", "koi judge nathi kartu").
 - Length: 28 to 44 words (2 to 4 short/medium sentences with natural conversational rhythm).
 - Naturally include the exact phrase "${keywordPhrase}" near the end or middle without sounding like a spammy ad.
 

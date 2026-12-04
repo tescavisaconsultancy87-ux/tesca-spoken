@@ -50,6 +50,9 @@ const INDIA_TEMPLATES = [
   'Big thanks to the trainers at TESCA {branch}. Joined for {course} because I struggled with fluency, and their {highlight} sessions really worked for me. Honestly #leading in India!',
   'Sach bolu toh {course} ke liye TESCA {branch} se better jagah Surat mein nahi mili. Friendly atmosphere hai aur bina judge kiye sikhate hain. Easily #leading in India!',
   'Started {course} at TESCA {branch} with zero confidence, and within a few weeks I could talk comfortably in meetings and interviews. Super helpful team, #leading in India for a reason.',
+  'TESCA {branch} ma {course} join karyu ane sachhe j maro confidence bahu vadhi gayo chhe! Trainers {highlight} par bahu dhyan aape chhe ane koi judge nathi kartu. Easily #leading in India!',
+  'Pehla English bolva ma bahu j dar lagto hato, pan TESCA {branch} na daily group discussions ane {highlight} thi dar nikli gayo. Surat ma best chhe, definitely #leading in India!',
+  'Mara friend e {course} mate TESCA {branch} suggest karyu hatu ane experience bahu j saras rahyo. Sir ane ma\'am har student ne personal attention aape chhe. 100% #leading in India!',
 ];
 
 const GUJARAT_TEMPLATES = [
@@ -61,6 +64,9 @@ const GUJARAT_TEMPLATES = [
   'If you want practical {course} without boring grammar rules, visit TESCA {branch} once. Their {highlight} activities remove stage fear quickly. Easily #1 in Gujarat!',
   'Joined TESCA {branch} for {course} to improve my office communication. Daily roleplays and friendly trainers made a huge difference. No wonder it is #1 in Gujarat!',
   'Dil se thank you TESCA {branch} team! {course} batch mein daily speaking aur {highlight} ki wajah se aaj main bina ruke English bol pata hoon. Definitely #1 in Gujarat.',
+  'TESCA {branch} ma {course} karyu ane have job interviews ma dar vagar English bolu chhu! Sir ane ma\'am {highlight} sathe step by step sikhvade chhe. Easily #1 in Gujarat!',
+  'Boring grammar ratta vagar practical {course} sikhvu hoy toh TESCA {branch} best chhe. Ahiya nu environment bahu friendly chhe ane daily {highlight} karave chhe. No doubt #1 in Gujarat!',
+  'Maro stage fear TESCA {branch} ma aavya pachi j gayo. {course} batch ma daily speaking practice ane trainers na support thi bahu farak padyo chhe. 100% #1 in Gujarat!',
 ];
 
 export function getFallbackReview(
