@@ -291,11 +291,18 @@ function AnimatedOptionIcon({
   );
 }
 
+function toggleMultiValue<T extends string>(current: T[], value: T, resetValue: T): T[] {
+  if (value === resetValue) return [];
+  return current.includes(value)
+    ? current.filter((item) => item !== value)
+    : [...current, value];
+}
+
 export default function ReviewGeneratorClient() {
   const [selectedBranch, setSelectedBranch] = useState<string>('sarthana');
-  const [selectedCourse, setSelectedCourse] = useState<string>('');
-  const [selectedHighlight, setSelectedHighlight] = useState<string>('');
-  const [selectedKeyword, setSelectedKeyword] = useState<KeywordOption>('auto');
+  const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [selectedHighlights, setSelectedHighlights] = useState<string[]>([]);
+  const [selectedKeywords, setSelectedKeywords] = useState<KeywordOption[]>([]);
   const [reviewText, setReviewText] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copyStatus, setCopyStatus] = useState<string>('Ready to copy');
@@ -310,9 +317,9 @@ export default function ReviewGeneratorClient() {
   const generateReview = useCallback(
     async (
       branchId = selectedBranch,
-      course = selectedCourse,
-      highlight = selectedHighlight,
-      keyword = selectedKeyword,
+      courses = selectedCourses,
+      highlights = selectedHighlights,
+      keywords = selectedKeywords,
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -323,6 +330,7 @@ export default function ReviewGeneratorClient() {
       setIsCopied(false);
 
       const branchObj = BRANCHES.find((b) => b.id === branchId) || BRANCHES[0];
+      const keywordArg: KeywordOption | string[] = keywords.length > 0 ? keywords : 'auto';
       const startTime = Date.now();
 
       try {
@@ -333,18 +341,20 @@ export default function ReviewGeneratorClient() {
           body: JSON.stringify({
             mode: 'spoken',
             branch: branchObj.name,
-            course: course || 'Spoken English',
-            highlight: highlight || 'Fluency & Speaking',
-            keyword,
+            courses: courses.length > 0 ? courses : ['Spoken English'],
+            highlights: highlights.length > 0 ? highlights : ['Fluency & Speaking'],
+            keywords: keywords.length > 0 ? keywords : ['auto'],
           }),
         });
 
         let generated = '';
         if (res.ok) {
           const data = await res.json();
-          generated = data.review?.trim() || getFallbackReview(branchObj.name, keyword, course, highlight);
+          generated =
+            data.review?.trim() ||
+            getFallbackReview(branchObj.name, keywordArg, courses, highlights);
         } else {
-          generated = getFallbackReview(branchObj.name, keyword, course, highlight);
+          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights);
         }
 
         const elapsed = Date.now() - startTime;
@@ -357,7 +367,7 @@ export default function ReviewGeneratorClient() {
         setReviewText(generated);
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setReviewText(getFallbackReview(branchObj.name, keyword, course, highlight));
+        setReviewText(getFallbackReview(branchObj.name, keywordArg, courses, highlights));
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -365,12 +375,12 @@ export default function ReviewGeneratorClient() {
         }
       }
     },
-    [selectedBranch, selectedCourse, selectedHighlight, selectedKeyword],
+    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords],
   );
 
   /* Auto-generate initial review on mount */
   useEffect(() => {
-    void generateReview('sarthana', '', '', 'auto');
+    void generateReview('sarthana', [], [], []);
     return () => {
       abortControllerRef.current?.abort();
     };
@@ -439,28 +449,31 @@ export default function ReviewGeneratorClient() {
     }
   };
 
-  /* ── Branch Pill Click ── */
+  /* ── Branch Pill Click (Single Select) ── */
   const handleBranchClick = (branchId: string) => {
     setSelectedBranch(branchId);
-    generateReview(branchId, selectedCourse, selectedHighlight, selectedKeyword);
+    generateReview(branchId, selectedCourses, selectedHighlights, selectedKeywords);
   };
 
-  /* ── Course Pill Click ── */
+  /* ── Course Pill Click (Multi-Select) ── */
   const handleCourseClick = (val: string) => {
-    setSelectedCourse(val);
-    generateReview(selectedBranch, val, selectedHighlight, selectedKeyword);
+    const next = toggleMultiValue(selectedCourses, val, '');
+    setSelectedCourses(next);
+    generateReview(selectedBranch, next, selectedHighlights, selectedKeywords);
   };
 
-  /* ── Highlight Pill Click ── */
+  /* ── Highlight Pill Click (Multi-Select) ── */
   const handleHighlightClick = (val: string) => {
-    setSelectedHighlight(val);
-    generateReview(selectedBranch, selectedCourse, val, selectedKeyword);
+    const next = toggleMultiValue(selectedHighlights, val, '');
+    setSelectedHighlights(next);
+    generateReview(selectedBranch, selectedCourses, next, selectedKeywords);
   };
 
-  /* ── Keyword Pill Click ── */
+  /* ── Keyword Pill Click (Multi-Select) ── */
   const handleKeywordClick = (val: KeywordOption) => {
-    setSelectedKeyword(val);
-    generateReview(selectedBranch, selectedCourse, selectedHighlight, val);
+    const next = toggleMultiValue(selectedKeywords, val, 'auto');
+    setSelectedKeywords(next);
+    generateReview(selectedBranch, selectedCourses, selectedHighlights, next);
   };
 
   return (
@@ -550,15 +563,16 @@ export default function ReviewGeneratorClient() {
             {/* ── Section 2: Course / Focus Area (2 Columns) with Animated High-Dimension Icons ── */}
             <div className="space-y-2">
               <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
-                2. COURSE / FOCUS AREA <span className="text-slate-400 font-normal">(OPTIONAL)</span>
+                2. COURSE / FOCUS AREA <span className="text-slate-400 font-normal">(OPTIONAL • MULTI-SELECT)</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {COURSES.map((c) => {
-                  const active = selectedCourse === c.value;
+                  const active = c.value === '' ? selectedCourses.length === 0 : selectedCourses.includes(c.value);
                   return (
                     <motion.button
                       key={c.value || 'all-courses'}
                       type="button"
+                      aria-pressed={active}
                       initial="rest"
                       whileHover="hover"
                       whileTap={{ scale: 0.96 }}
@@ -590,15 +604,16 @@ export default function ReviewGeneratorClient() {
             {/* ── Section 3: Key Benefit / Highlight with Animated High-Dimension Icons ── */}
             <div className="space-y-2">
               <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
-                3. KEY BENEFIT / HIGHLIGHT <span className="text-slate-400 font-normal">(OPTIONAL)</span>
+                3. KEY BENEFIT / HIGHLIGHT <span className="text-slate-400 font-normal">(OPTIONAL • MULTI-SELECT)</span>
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {HIGHLIGHTS.map((h) => {
-                  const active = selectedHighlight === h.value;
+                  const active = h.value === '' ? selectedHighlights.length === 0 : selectedHighlights.includes(h.value);
                   return (
                     <motion.button
                       key={h.value || 'all-highlights'}
                       type="button"
+                      aria-pressed={active}
                       initial="rest"
                       whileHover="hover"
                       whileTap={{ scale: 0.96 }}
@@ -631,11 +646,11 @@ export default function ReviewGeneratorClient() {
             <div className="space-y-2">
               <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
                 4. KEYWORD HIGHLIGHT{' '}
-                <span className="text-slate-400 font-normal">(AUTO-INCLUDES INDIA / GUJARAT KEYWORDS)</span>
+                <span className="text-slate-400 font-normal">(MULTI-SELECT • INDIA / GUJARAT)</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {KEYWORDS.map((k) => {
-                  const active = selectedKeyword === k.value;
+                  const active = k.value === 'auto' ? selectedKeywords.length === 0 : selectedKeywords.includes(k.value);
                   return (
                     <motion.button
                       key={k.value}

@@ -8,13 +8,13 @@ import {
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
 const DESI_SPOKEN_PERSONAS = [
-  'A Surat college student who used to have stage fear and hesitation, happy that trainers make everyone speak from day one without judging.',
-  'A job seeker / working professional who needed better interview & office English and loved the mock interviews and practical daily practice.',
-  'A practical student who hates boring grammar ratta/bookish rules and likes that sir and ma\'am focus on real conversation and group discussions.',
-  'A student writing in warm, slightly casual Hinglish (Hindi + English in Roman script, e.g. "stage fear nikla", "hesitation khatam", "bahot friendly", "ekdum practical", or "dil se thank you") while staying super clear.',
-  'A Surat student writing in natural Gujlish (Gujarati + English in Roman script, e.g. "bahu j saras", "dar vagar English bolu chhu", "sir ane ma\'am", "personal attention aape chhe", "stage fear nikli gayo", "koi judge nathi kartu") while staying easy to read.',
-  'A Gujarati business owner or college student writing warmly in Gujlish + English about how comfortable the classroom atmosphere is and how daily practice helped.',
-  'A student who joined after a friend\'s suggestion in Surat and is genuinely relieved by the supportive batch atmosphere and personal attention.',
+  'A working professional in Surat who needed stronger workplace and presentation English, appreciating structured practice and constructive trainer feedback (clean, natural professional English).',
+  'A university student preparing for job interviews who appreciated mock interviews, group discussions, and steady fluency improvement (clear, natural professional English).',
+  'A student who previously struggled with hesitation and stage fear, relieved by practical speaking sessions from day one rather than rote grammar (polished, natural Indian English).',
+  'A student referred by a friend or colleague who values small batches, individual attention, and honest feedback (articulate, grounded English).',
+  'A business owner or graduate improving client communication who appreciated patient mentors and a comfortable classroom atmosphere (crisp, genuine English).',
+  'A Surat student writing in mostly clear professional English with a subtle 30% Indian/Hinglish warmth (e.g. "sir and ma\'am", "first attempt", "no tension", or one brief natural Hindi touch like "bahot helpful").',
+  'A Surat student writing in mostly clear professional English with a subtle 30% Gujarati warmth (e.g. "sir and ma\'am", "step by step", or one brief natural Gujlish phrase like "bahu j saras" or "koi tension vagar").',
 ];
 
 // Rate Limiting: 12 requests per 10 minutes per IP
@@ -49,12 +49,24 @@ function isRateLimited(ip: string): boolean {
   return false;
 }
 
-function sanitize(str: unknown, maxLen = 50): string {
+function sanitize(str: unknown, maxLen = 60): string {
   if (typeof str !== 'string') return '';
   return str
     .trim()
     .substring(0, maxLen)
-    .replace(/[^a-zA-Z0-9\s\-\.#]/g, '');
+    .replace(/[^a-zA-Z0-9\s\-\.#&,]/g, '');
+}
+
+function sanitizeList(val: unknown, maxItems = 10, maxLen = 50): string[] {
+  const rawList = Array.isArray(val)
+    ? val
+    : typeof val === 'string'
+      ? val.split(',')
+      : [];
+  return rawList
+    .slice(0, maxItems)
+    .map((item) => sanitize(item, maxLen))
+    .filter((item) => item.length > 0 && item.toLowerCase() !== 'all');
 }
 
 export async function POST(req: Request) {
@@ -83,19 +95,23 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Parse and sanitize input
+    // 3. Parse and sanitize input (multi-select supported for course, highlight, keyword)
     const body = await req.json().catch(() => ({}));
     const branch = sanitize(body.branch, 40) || 'Sarthana';
-    const course = sanitize(body.course || body.category, 50);
-    const highlight = sanitize(body.highlight || body.service, 50);
-    const keyword = normalizeKeyword(body.keyword);
+    const courses = sanitizeList(body.courses ?? body.course ?? body.category, 10, 45);
+    const highlights = sanitizeList(body.highlights ?? body.highlight ?? body.service, 6, 45);
+    const keyword = normalizeKeyword(body.keywords ?? body.keyword);
     const targetKeyword = resolveKeywordTarget(keyword);
     const keywordPhrase =
-      targetKeyword === 'gujarat' ? '#1 in Gujarat' : '#leading in India';
+      targetKeyword === 'both'
+        ? '#1 in Gujarat and #leading in India'
+        : targetKeyword === 'gujarat'
+          ? '#1 in Gujarat'
+          : '#leading in India';
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
-      const fallback = getFallbackReview(branch, keyword, course, highlight);
+      const fallback = getFallbackReview(branch, keyword, courses, highlights);
       return NextResponse.json(
         { review: fallback, source: 'fallback' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
@@ -105,28 +121,26 @@ export async function POST(req: Request) {
     // 5. Groq LPU Llama 3.3 70B Generation
     const persona =
       DESI_SPOKEN_PERSONAS[Math.floor(Math.random() * DESI_SPOKEN_PERSONAS.length)];
-    const userCourse = course && course.toLowerCase() !== 'all' ? course : 'Spoken English & Fluency';
-    const userHighlight = highlight && highlight.toLowerCase() !== 'all' ? highlight : 'Confidence & Hesitation Removal';
+    const userCourse = courses.length > 0 ? courses.join(', ') : 'Spoken English & Fluency';
+    const userHighlight = highlights.length > 0 ? highlights.join(', ') : 'Confidence & Hesitation Removal';
 
-    const systemPrompt = `You write genuine Google Maps reviews for "TESCA Spoken English Institute (${branch} Branch)" in Surat, Gujarat, India, sounding exactly like a real Indian/Gujarati student typing on their phone.
+    const systemPrompt = `You write genuine Google Maps reviews for "TESCA Spoken English Institute (${branch} Branch)" in Surat, Gujarat, India.
 
-Voice & Desi Style Rules:
-- Sound 100% human, warm, and authentic to Surat, Gujarat. Depending on the Reviewer Vibe / Persona, write in either:
-  1) Natural Indian English ("from day one", "stage fear", "hesitation", "no boring grammar rules", "sir and ma'am", "personal attention", "mock interviews", "group discussions", "no tension"),
-  2) Light Hinglish (Hindi + English in Roman script, e.g. "bahot friendly", "hesitation khatam", "ekdum practical", "dil se thank you"), OR
-  3) Light Gujlish (Gujarati + English in Roman script, e.g. "bahu j saras", "dar vagar bolu chhu", "personal attention aape chhe", "stage fear nikli gayo", "koi judge nathi kartu").
-- Length: 28 to 44 words (2 to 4 short/medium sentences with natural conversational rhythm).
-- Naturally include the exact phrase "${keywordPhrase}" near the end or middle without sounding like a spammy ad.
+Tone Balance (70% Professional, 30% Desi):
+- Keep the review primarily 70% polished, clear, natural professional English—credible, articulate, and realistic—with only a subtle 30% Indian/Gujarati warmth ("from day one", "sir and ma'am", "step by step", "first attempt", "tension-free", or at most ONE brief natural Hindi/Gujarati touch like "bahu j helpful" ONLY if the persona asks for it).
+- Do NOT write heavy Hinglish/Gujlish sentences or slang; keep it natural and easy for any Google Maps reader.
+- Length: 30 to 46 words (2 to 4 natural sentences with varied rhythm).
+- Naturally include ${targetKeyword === 'both' ? 'BOTH "#1 in Gujarat" and "#leading in India"' : `the exact phrase "${keywordPhrase}"`} near the end or middle without sounding like an ad.
 
 STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
 - "Truly", "Hands down", "Look no further", "incredible learning experience", "improved drastically", "seamless", "stress-free", "hassle-free", "elevate", "testament", "navigated", "comprehensive", "tailored", "game changer", "top-notch", "exceeded expectations", "journey", "Grateful to the entire team", or em-dashes (—).
-- Output ONLY the raw review text. Do not include quotes, titles, hashtags (other than ${keywordPhrase}), or helper notes.`;
+- Output ONLY the raw review text. Do not include quotes, titles, extra hashtags (other than ${keywordPhrase}), or helper notes.`;
 
-    const userPrompt = `Write one unique, natural desi-style 5-star Google review for TESCA Spoken English (${branch} Branch Surat).
-Course: ${userCourse}
-Highlight: ${userHighlight}
+    const userPrompt = `Write one unique, authentic 5-star Google review (70% professional English, 30% subtle desi warmth) for TESCA Spoken English (${branch} Branch Surat).
+Course(s): ${userCourse}
+Key Highlight(s): ${userHighlight}
 Reviewer Vibe / Persona: ${persona}
-Required keyword to include naturally: ${keywordPhrase}`;
+Required keyword(s) to include naturally: ${keywordPhrase}`;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
@@ -144,7 +158,7 @@ Required keyword to include naturally: ${keywordPhrase}`;
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-          temperature: 0.92,
+          temperature: 0.88,
           max_tokens: 150,
         }),
         signal: controller.signal,
@@ -160,16 +174,23 @@ Required keyword to include naturally: ${keywordPhrase}`;
       let rawReview = data.choices?.[0]?.message?.content?.trim() || '';
       rawReview = rawReview.replace(/^["'`“”]+|["'`“”]+$/g, '').trim();
 
-      const hasRequiredKeyword =
-        targetKeyword === 'gujarat'
-          ? /\bGujarat\b/i.test(rawReview) && /#1|no\.?\s*1|best/i.test(rawReview)
-          : /#leading\s+in\s+india/i.test(rawReview);
+      const hasGujarat = /\bGujarat\b/i.test(rawReview) && /#1|no\.?\s*1|best/i.test(rawReview);
+      const hasIndia = /#leading\s+in\s+india/i.test(rawReview);
 
-      if (rawReview && !hasRequiredKeyword) {
-        rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Easily ${keywordPhrase}!`;
+      if (rawReview) {
+        if (targetKeyword === 'both' && (!hasGujarat || !hasIndia)) {
+          const missing = [!hasGujarat ? '#1 in Gujarat' : '', !hasIndia ? '#leading in India' : '']
+            .filter(Boolean)
+            .join(' and ');
+          rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Easily ${missing}!`;
+        } else if (targetKeyword === 'gujarat' && !hasGujarat) {
+          rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Easily #1 in Gujarat!`;
+        } else if (targetKeyword === 'india' && !hasIndia) {
+          rawReview = `${rawReview.replace(/[.!?]+$/, '')}. Easily #leading in India!`;
+        }
       }
 
-      const finalReview = rawReview || getFallbackReview(branch, keyword, course, highlight);
+      const finalReview = rawReview || getFallbackReview(branch, keyword, courses, highlights);
 
       return NextResponse.json(
         { review: finalReview, source: 'ai' },
@@ -178,7 +199,7 @@ Required keyword to include naturally: ${keywordPhrase}`;
     } catch {
       clearTimeout(timeout);
       return NextResponse.json(
-        { review: getFallbackReview(branch, keyword, course, highlight), source: 'fallback_error' },
+        { review: getFallbackReview(branch, keyword, courses, highlights), source: 'fallback_error' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
     }
