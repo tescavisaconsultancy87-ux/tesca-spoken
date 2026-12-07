@@ -7,6 +7,14 @@ import {
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
+const DESI_VISA_PERSONAS = [
+  'A student or applicant from Surat who appreciated thorough documentation checks, clear eligibility advice, and transparent timelines (clean, natural professional English).',
+  'A parent or family applicant pleased with how politely and systematically counsellors handled visit, dependent, or PR paperwork and interview prep (warm, respectful professional English).',
+  'A business or working professional applying for a business, PR, or visit visa who valued accurate filing, honest guidance, and prompt WhatsApp updates (crisp, credible English).',
+  'A student who prepared for IELTS/PTE and also filed their visa at the same TESCA branch, happy with smooth coordination between trainers and visa counsellors (polished English).',
+  'A Surat client writing in mostly clear professional English with a subtle 30% Indian/Gujarati warmth (e.g. "sir and ma\'am", "step by step", "tension-free", or one brief touch like "bahu j helpful").',
+];
+
 const DESI_SPOKEN_PERSONAS = [
   'A working professional in Surat who needed stronger workplace and presentation English, appreciating structured practice and constructive trainer feedback (clean, natural professional English).',
   'A university student preparing for job interviews who appreciated mock interviews, group discussions, and steady fluency improvement (clear, natural professional English).',
@@ -95,10 +103,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Parse and sanitize input (multi-select supported for course, highlight, keyword)
+    // 3. Parse and sanitize input (multi-select supported for course, visaType, highlight, keyword)
     const body = await req.json().catch(() => ({}));
     const branch = sanitize(body.branch, 40) || 'Sarthana';
     const courses = sanitizeList(body.courses ?? body.course ?? body.category, 10, 45);
+    const visaTypes = sanitizeList(body.visaTypes ?? body.visaType, 6, 45);
     const highlights = sanitizeList(body.highlights ?? body.highlight ?? body.service, 6, 45);
     const keyword = normalizeKeyword(body.keywords ?? body.keyword);
     const targetKeyword = resolveKeywordTarget(keyword);
@@ -111,7 +120,7 @@ export async function POST(req: Request) {
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
-      const fallback = getFallbackReview(branch, keyword, courses, highlights);
+      const fallback = getFallbackReview(branch, keyword, courses, highlights, visaTypes);
       return NextResponse.json(
         { review: fallback, source: 'fallback' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
@@ -119,28 +128,48 @@ export async function POST(req: Request) {
     }
 
     // 5. Groq LPU Llama 3.3 70B Generation
-    const persona =
-      DESI_SPOKEN_PERSONAS[Math.floor(Math.random() * DESI_SPOKEN_PERSONAS.length)];
-    const userCourse = courses.length > 0 ? courses.join(', ') : 'Spoken English & Fluency';
-    const userHighlight = highlights.length > 0 ? highlights.join(', ') : 'Confidence & Hesitation Removal';
+    const hasVisa = visaTypes.length > 0;
+    const personaPool = hasVisa ? DESI_VISA_PERSONAS : DESI_SPOKEN_PERSONAS;
+    const persona = personaPool[Math.floor(Math.random() * personaPool.length)];
+    const userCourse =
+      courses.length > 0
+        ? courses.join(', ')
+        : hasVisa
+          ? ''
+          : 'Spoken English & Fluency';
+    const userHighlight =
+      highlights.length > 0
+        ? highlights.join(', ')
+        : hasVisa
+          ? 'Transparent Documentation & Guidance'
+          : 'Confidence & Hesitation Removal';
 
-    const systemPrompt = `You write genuine Google Maps reviews for "TESCA Spoken English Institute (${branch} Branch)" in Surat, Gujarat, India.
+    const brandTitle = hasVisa
+      ? `TESCA Visa & Spoken English (${branch} Branch)`
+      : `TESCA Spoken English Institute (${branch} Branch)`;
+
+    const systemPrompt = `You write genuine Google Maps reviews for "${brandTitle}" in Surat, Gujarat, India.
 
 Tone Balance (70% Professional, 30% Desi):
-- Keep the review primarily 70% polished, clear, natural professional English—credible, articulate, and realistic—with only a subtle 30% Indian/Gujarati warmth ("from day one", "sir and ma'am", "step by step", "first attempt", "tension-free", or at most ONE brief natural Hindi/Gujarati touch like "bahu j helpful" ONLY if the persona asks for it).
+- Keep the review primarily 70% polished, clear, natural professional English—credible and articulate—with only a subtle 30% Indian/Gujarati warmth ("from day one", "sir and ma'am", "step by step", "first attempt", "tension-free", or at most ONE brief natural Hindi/Gujarati touch like "bahu j helpful" ONLY if the persona asks for it).
 - Do NOT write heavy Hinglish/Gujlish sentences or slang; keep it natural and easy for any Google Maps reader.
-- Length: 30 to 46 words (2 to 4 natural sentences with varied rhythm).
+- Length: 30 to 48 words (2 to 4 natural sentences with varied rhythm).
+- If Visa Type(s) are provided, focus on the visa process (documentation accuracy, honest eligibility guidance, SOP/interview prep, timely WhatsApp updates). If Course/Exam (IELTS, PTE, Spoken English) is ALSO provided, naturally mention studying/practicing here along with the visa work.
 - Naturally include ${targetKeyword === 'both' ? 'BOTH "#1 in Gujarat" and "#leading in India"' : `the exact phrase "${keywordPhrase}"`} near the end or middle without sounding like an ad.
 
 STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
 - "Truly", "Hands down", "Look no further", "incredible learning experience", "improved drastically", "seamless", "stress-free", "hassle-free", "elevate", "testament", "navigated", "comprehensive", "tailored", "game changer", "top-notch", "exceeded expectations", "journey", "Grateful to the entire team", or em-dashes (—).
 - Output ONLY the raw review text. Do not include quotes, titles, extra hashtags (other than ${keywordPhrase}), or helper notes.`;
 
-    const userPrompt = `Write one unique, authentic 5-star Google review (70% professional English, 30% subtle desi warmth) for TESCA Spoken English (${branch} Branch Surat).
-Course(s): ${userCourse}
-Key Highlight(s): ${userHighlight}
-Reviewer Vibe / Persona: ${persona}
-Required keyword(s) to include naturally: ${keywordPhrase}`;
+    const promptLines = [
+      `Write one unique, authentic 5-star Google review (70% professional English, 30% subtle desi warmth) for ${brandTitle} Surat.`,
+    ];
+    if (visaTypes.length > 0) promptLines.push(`Visa Service(s): ${visaTypes.join(', ')}`);
+    if (userCourse) promptLines.push(`Course / Exam Prep: ${userCourse}`);
+    promptLines.push(`Key Highlight(s): ${userHighlight}`);
+    promptLines.push(`Reviewer Vibe / Persona: ${persona}`);
+    promptLines.push(`Required keyword(s) to include naturally: ${keywordPhrase}`);
+    const userPrompt = promptLines.join('\n');
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
@@ -190,7 +219,7 @@ Required keyword(s) to include naturally: ${keywordPhrase}`;
         }
       }
 
-      const finalReview = rawReview || getFallbackReview(branch, keyword, courses, highlights);
+      const finalReview = rawReview || getFallbackReview(branch, keyword, courses, highlights, visaTypes);
 
       return NextResponse.json(
         { review: finalReview, source: 'ai' },
@@ -199,7 +228,7 @@ Required keyword(s) to include naturally: ${keywordPhrase}`;
     } catch {
       clearTimeout(timeout);
       return NextResponse.json(
-        { review: getFallbackReview(branch, keyword, courses, highlights), source: 'fallback_error' },
+        { review: getFallbackReview(branch, keyword, courses, highlights, visaTypes), source: 'fallback_error' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
     }

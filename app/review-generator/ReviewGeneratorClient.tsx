@@ -19,6 +19,10 @@ import {
   HeartHandshake,
   TrendingUp,
   Star,
+  Plane,
+  Users,
+  Award,
+  FileCheck,
   LucideIcon,
 } from 'lucide-react';
 import { getFallbackReview, type KeywordOption } from '@/lib/reviewFallback';
@@ -183,7 +187,69 @@ const COURSES: Array<{
   },
 ];
 
-/* ── Spoken English Highlights (4 Options matching original design) ── */
+/* ── Visa Services (Multi-Select) ── */
+const VISA_TYPES: Array<{
+  value: string;
+  label: string;
+  iconConfig: IconConfig;
+}> = [
+  {
+    value: '',
+    label: 'None / Course Only',
+    iconConfig: {
+      Component: Globe,
+      color: '#0284C7',
+      hover: { rotate: 180, scale: 1.22, transition: { duration: 0.45 } },
+    },
+  },
+  {
+    value: 'Student Visa',
+    label: 'Student Visa',
+    iconConfig: {
+      Component: GraduationCap,
+      color: '#4F46E5',
+      hover: { y: -3, scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'Visit Visa',
+    label: 'Visit Visa',
+    iconConfig: {
+      Component: Plane,
+      color: '#0D9488',
+      hover: { x: 3, y: -3, scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'Dependent Visa',
+    label: 'Dependent Visa',
+    iconConfig: {
+      Component: Users,
+      color: '#DB2777',
+      hover: { scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'PR Visa',
+    label: 'PR Visa',
+    iconConfig: {
+      Component: Award,
+      color: '#D97706',
+      hover: { rotate: [-8, 8, 0], scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'Business Visa',
+    label: 'Business Visa',
+    iconConfig: {
+      Component: Briefcase,
+      color: '#2563EB',
+      hover: { y: -2, scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+];
+
+/* ── Spoken English & Visa Highlights (6 Options) ── */
 const HIGHLIGHTS: Array<{
   value: string;
   label: string;
@@ -223,6 +289,24 @@ const HIGHLIGHTS: Array<{
       Component: HeartHandshake,
       color: '#059669',
       hover: { y: -3, scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'Visa & Documentation',
+    label: 'Visa & Documentation',
+    iconConfig: {
+      Component: FileCheck,
+      color: '#0284C7',
+      hover: { y: -2, scale: 1.22, transition: { duration: 0.35 } },
+    },
+  },
+  {
+    value: 'SOP & Interview Prep',
+    label: 'SOP & Interview Prep',
+    iconConfig: {
+      Component: UserCheck,
+      color: '#E11D48',
+      hover: { scale: 1.22, transition: { duration: 0.35 } },
     },
   },
 ];
@@ -301,6 +385,7 @@ function toggleMultiValue<T extends string>(current: T[], value: T, resetValue: 
 export default function ReviewGeneratorClient() {
   const [selectedBranch, setSelectedBranch] = useState<string>('sarthana');
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [selectedVisaTypes, setSelectedVisaTypes] = useState<string[]>([]);
   const [selectedHighlights, setSelectedHighlights] = useState<string[]>([]);
   const [selectedKeywords, setSelectedKeywords] = useState<KeywordOption[]>([]);
   const [reviewText, setReviewText] = useState<string>('');
@@ -320,6 +405,7 @@ export default function ReviewGeneratorClient() {
       courses = selectedCourses,
       highlights = selectedHighlights,
       keywords = selectedKeywords,
+      visaTypes = selectedVisaTypes,
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -331,6 +417,15 @@ export default function ReviewGeneratorClient() {
 
       const branchObj = BRANCHES.find((b) => b.id === branchId) || BRANCHES[0];
       const keywordArg: KeywordOption | string[] = keywords.length > 0 ? keywords : 'auto';
+      const hasVisa = visaTypes.length > 0;
+      const effectiveCourses =
+        courses.length > 0 ? courses : hasVisa ? [] : ['Spoken English'];
+      const effectiveHighlights =
+        highlights.length > 0
+          ? highlights
+          : hasVisa
+            ? ['Visa & Documentation']
+            : ['Fluency & Speaking'];
       const startTime = Date.now();
 
       try {
@@ -339,10 +434,11 @@ export default function ReviewGeneratorClient() {
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            mode: 'spoken',
+            mode: hasVisa ? 'visa' : 'spoken',
             branch: branchObj.name,
-            courses: courses.length > 0 ? courses : ['Spoken English'],
-            highlights: highlights.length > 0 ? highlights : ['Fluency & Speaking'],
+            courses: effectiveCourses,
+            visaTypes,
+            highlights: effectiveHighlights,
             keywords: keywords.length > 0 ? keywords : ['auto'],
           }),
         });
@@ -352,9 +448,9 @@ export default function ReviewGeneratorClient() {
           const data = await res.json();
           generated =
             data.review?.trim() ||
-            getFallbackReview(branchObj.name, keywordArg, courses, highlights);
+            getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes);
         } else {
-          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights);
+          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes);
         }
 
         const elapsed = Date.now() - startTime;
@@ -367,7 +463,7 @@ export default function ReviewGeneratorClient() {
         setReviewText(generated);
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setReviewText(getFallbackReview(branchObj.name, keywordArg, courses, highlights));
+        setReviewText(getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes));
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -375,12 +471,12 @@ export default function ReviewGeneratorClient() {
         }
       }
     },
-    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords],
+    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords, selectedVisaTypes],
   );
 
   /* Auto-generate initial review on mount */
   useEffect(() => {
-    void generateReview('sarthana', [], [], []);
+    void generateReview('sarthana', [], [], [], []);
     return () => {
       abortControllerRef.current?.abort();
     };
@@ -452,28 +548,35 @@ export default function ReviewGeneratorClient() {
   /* ── Branch Pill Click (Single Select) ── */
   const handleBranchClick = (branchId: string) => {
     setSelectedBranch(branchId);
-    generateReview(branchId, selectedCourses, selectedHighlights, selectedKeywords);
+    generateReview(branchId, selectedCourses, selectedHighlights, selectedKeywords, selectedVisaTypes);
   };
 
   /* ── Course Pill Click (Multi-Select) ── */
   const handleCourseClick = (val: string) => {
     const next = toggleMultiValue(selectedCourses, val, '');
     setSelectedCourses(next);
-    generateReview(selectedBranch, next, selectedHighlights, selectedKeywords);
+    generateReview(selectedBranch, next, selectedHighlights, selectedKeywords, selectedVisaTypes);
+  };
+
+  /* ── Visa Type Pill Click (Multi-Select) ── */
+  const handleVisaClick = (val: string) => {
+    const next = toggleMultiValue(selectedVisaTypes, val, '');
+    setSelectedVisaTypes(next);
+    generateReview(selectedBranch, selectedCourses, selectedHighlights, selectedKeywords, next);
   };
 
   /* ── Highlight Pill Click (Multi-Select) ── */
   const handleHighlightClick = (val: string) => {
     const next = toggleMultiValue(selectedHighlights, val, '');
     setSelectedHighlights(next);
-    generateReview(selectedBranch, selectedCourses, next, selectedKeywords);
+    generateReview(selectedBranch, selectedCourses, next, selectedKeywords, selectedVisaTypes);
   };
 
   /* ── Keyword Pill Click (Multi-Select) ── */
   const handleKeywordClick = (val: KeywordOption) => {
     const next = toggleMultiValue(selectedKeywords, val, 'auto');
     setSelectedKeywords(next);
-    generateReview(selectedBranch, selectedCourses, selectedHighlights, next);
+    generateReview(selectedBranch, selectedCourses, selectedHighlights, next, selectedVisaTypes);
   };
 
   return (
@@ -601,12 +704,53 @@ export default function ReviewGeneratorClient() {
               </div>
             </div>
 
-            {/* ── Section 3: Key Benefit / Highlight with Animated High-Dimension Icons ── */}
+            {/* ── Section 3: Visa Type (Multi-Select) ── */}
             <div className="space-y-2">
               <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
-                3. KEY BENEFIT / HIGHLIGHT <span className="text-slate-400 font-normal">(OPTIONAL • MULTI-SELECT)</span>
+                3. VISA SERVICE <span className="text-slate-400 font-normal">(OPTIONAL • MULTI-SELECT)</span>
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {VISA_TYPES.map((v) => {
+                  const active = v.value === '' ? selectedVisaTypes.length === 0 : selectedVisaTypes.includes(v.value);
+                  return (
+                    <motion.button
+                      key={v.value || 'all-visas'}
+                      type="button"
+                      aria-pressed={active}
+                      initial="rest"
+                      whileHover="hover"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => handleVisaClick(v.value)}
+                      style={
+                        active
+                          ? {
+                              backgroundColor: '#4f46e5',
+                              borderColor: '#4f46e5',
+                              color: '#ffffff',
+                              boxShadow: '0 4px 14px 0 rgba(79, 70, 229, 0.4)',
+                            }
+                          : undefined
+                      }
+                      className={`group flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer min-h-[42px] ${
+                        active
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : 'bg-slate-50/80 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
+                      }`}
+                    >
+                      <AnimatedOptionIcon iconConfig={v.iconConfig} isActive={active} />
+                      <span className="font-semibold">{v.label}</span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ── Section 4: Key Benefit / Highlight with Animated High-Dimension Icons ── */}
+            <div className="space-y-2">
+              <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
+                4. KEY BENEFIT / HIGHLIGHT <span className="text-slate-400 font-normal">(OPTIONAL • MULTI-SELECT)</span>
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {HIGHLIGHTS.map((h) => {
                   const active = h.value === '' ? selectedHighlights.length === 0 : selectedHighlights.includes(h.value);
                   return (
@@ -642,10 +786,10 @@ export default function ReviewGeneratorClient() {
               </div>
             </div>
 
-            {/* ── Section 4: Keyword Highlight (Auto-includes India / Gujarat Keywords) ── */}
+            {/* ── Section 5: Keyword Highlight (Auto-includes India / Gujarat Keywords) ── */}
             <div className="space-y-2">
               <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
-                4. KEYWORD HIGHLIGHT{' '}
+                5. KEYWORD HIGHLIGHT{' '}
                 <span className="text-slate-400 font-normal">(MULTI-SELECT • INDIA / GUJARAT)</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
