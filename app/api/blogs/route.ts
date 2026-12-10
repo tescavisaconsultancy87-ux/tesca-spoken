@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { verifyAuthAndRole, checkRateLimit, formatFriendlyError, getClientIp } from '@/lib/security';
 import { ensureDailyAutoBlog } from '@/lib/autoBlog';
+import { tryAutoShareBlogToLinkedIn } from '@/lib/linkedin';
 
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -261,7 +262,11 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    return NextResponse.json({ success: true, post: data }, { status: 201 });
+    const linkedin = data?.published
+      ? await tryAutoShareBlogToLinkedIn(adminClient, data)
+      : undefined;
+
+    return NextResponse.json({ success: true, post: data, linkedin }, { status: 201 });
   } catch (error: any) {
     console.error('[Blog POST] Error:', error);
     return NextResponse.json({ error: formatFriendlyError(error) }, { status: 500 });
@@ -385,7 +390,12 @@ export async function PATCH(request: NextRequest) {
       throw updateErr;
     }
 
-    return NextResponse.json({ success: true, post: updated });
+    const linkedin =
+      !existingPost.published && updated?.published
+        ? await tryAutoShareBlogToLinkedIn(adminClient, updated)
+        : undefined;
+
+    return NextResponse.json({ success: true, post: updated, linkedin });
   } catch (error: any) {
     console.error('[Blog PATCH] Error:', error);
     return NextResponse.json({ error: formatFriendlyError(error) }, { status: 500 });

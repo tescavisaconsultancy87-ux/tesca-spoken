@@ -28,6 +28,9 @@
     "NEXT_PUBLIC_POSTHOG_KEY": "phc_muUxazaYGqFYmVaDNvFQs2op3is6tKdobhs2jZRbYH3q",
     "NEXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
     "EMAIL_USER": "tescavisaconsultancy87@gmail.com",
-    "ADMIN_EMAILS": "tescavisaconsultancy87@gmail.com,admin@tesca.com"
+    "ADMIN_EMAILS": "tescavisaconsultancy87@gmail.com,admin@tesca.com",
+    "LINKEDIN_CLIENT_ID": "7730hv8sn6ygf3",
+    "LINKEDIN_REDIRECT_URI": "https://tesca.co/api/linkedin/callback",
+    "PUBLIC_SITE_URL": "https://tesca.co"
   }
 }

@@ -7,6 +7,11 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  tryAutoShareBlogToLinkedIn,
+  type BlogPostForLinkedIn,
+  type LinkedInShareResult,
+} from './linkedin';
 
 export type BlogCategory = 'Spoken English' | 'IELTS' | 'PTE';
 
@@ -574,6 +579,7 @@ export interface AutoPublishResult {
   reason: string;
   date: string;
   post?: Record<string, unknown>;
+  linkedin?: LinkedInShareResult;
 }
 
 /**
@@ -733,10 +739,18 @@ export async function ensureDailyAutoBlog(
   }
 
   lastAutoCheckIstDate = todayIst;
+
+  // Auto-share newly published daily blog to Personal LinkedIn Profile (non-fatal if not connected)
+  const linkedin = await tryAutoShareBlogToLinkedIn(
+    adminClient,
+    insertResult.data as BlogPostForLinkedIn,
+  );
+
   return {
     created: true,
     reason: selectedSeed.key.startsWith('trend-') ? 'published_trending' : 'published_curated',
     date: todayIst,
     post: insertResult.data,
+    linkedin,
   };
 }

@@ -337,10 +337,18 @@ export default function BlogManager() {
         throw new Error(json.error || 'Failed to auto-publish post');
       }
       invalidateBlogCache();
-      toast.success(
-        json.post?.title ? `Published: "${json.post.title}"` : 'Auto-blog post published!',
-        'Auto-Blog Published'
-      );
+      const baseMsg = json.post?.title
+        ? `Published: "${json.post.title}"`
+        : 'Auto-blog post published!';
+      const liSuffix =
+        json.linkedin?.ok && !json.linkedin?.skipped ? ' (Shared to LinkedIn)' : '';
+      toast.success(`${baseMsg}${liSuffix}`, 'Auto-Blog Published');
+      if (json.linkedin?.reauthRequired) {
+        toast.info(
+          'LinkedIn token expired — reconnect in Admin -> LinkedIn Auto-Post.',
+          'LinkedIn Reauth Needed',
+        );
+      }
       await loadPosts();
     } catch (err: any) {
       toast.error(err.message || 'Failed to auto-publish blog post', 'Auto-Blog Error');

@@ -16,6 +16,7 @@ import {
   GraduationCap,
   Megaphone,
   Sparkles,
+  Share2,
 } from 'lucide-react';
 import DashboardLayout from '@/components/dashboard/DashboardLayout';
 import type { NavGroup } from '@/components/dashboard/DashboardSidebar';
@@ -40,6 +41,7 @@ const defaultAdminNavGroups: NavGroup[] = [
       { label: 'Live Classes', href: '/admin/live-classes', icon: Video },
       { label: 'Testimonials', href: '/admin/testimonials', icon: MessageSquare },
       { label: 'Blog Posts', href: '/admin/blog', icon: FileText },
+      { label: 'LinkedIn Auto-Post', href: '/admin/linkedin', icon: Share2 },
       { label: 'Offer Banner Settings', href: '/admin/banner', icon: Megaphone },
       { label: 'Promotional Popups', href: '/admin/popup', icon: Sparkles },
       { label: 'Global Settings', href: '/admin/settings', icon: SettingsIcon },
@@ -90,6 +92,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
               { label: 'Live Classes', href: '/admin/live-classes', icon: Video },
               { label: 'Testimonials', href: '/admin/testimonials', icon: MessageSquare },
               { label: 'Blog Posts', href: '/admin/blog', icon: FileText },
+      { label: 'LinkedIn Auto-Post', href: '/admin/linkedin', icon: Share2 },
               { label: 'Offer Banner Settings', href: '/admin/banner', icon: Megaphone },
               { label: 'Promotional Popups', href: '/admin/popup', icon: Sparkles },
               { label: 'Global Settings', href: '/admin/settings', icon: SettingsIcon },
