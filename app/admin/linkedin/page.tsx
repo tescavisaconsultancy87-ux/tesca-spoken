@@ -241,19 +241,19 @@ export default function AdminLinkedInPage() {
   const isReauthRequired = conn.status === 'reauth_required';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2.5">
-            <Share2 className="h-6 w-6 text-indigo-600" />
-            <span>LinkedIn Auto-Publishing</span>
+    <div className="w-full max-w-7xl mx-auto space-y-6 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2.5">
+            <Share2 className="h-6 w-6 text-indigo-600 shrink-0" />
+            <span className="truncate">LinkedIn Auto-Publishing</span>
           </h1>
           <p className="text-xs text-gray-500 mt-1">
             Automatically shares newly published and daily auto-generated blogs to your personal LinkedIn feed.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             href="/admin/blog"
             className="px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition-colors"
@@ -322,9 +322,9 @@ export default function AdminLinkedInPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start min-w-0">
         {/* Connection Card */}
-        <section className="xl:col-span-5 bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-5">
+        <section className="xl:col-span-5 min-w-0 w-full bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-gray-900">Connection Status</h2>
             <span
@@ -427,8 +427,8 @@ export default function AdminLinkedInPage() {
         </section>
 
         {/* Manual Publish & Share History */}
-        <section className="xl:col-span-7 space-y-6">
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-4">
+        <section className="xl:col-span-7 min-w-0 w-full space-y-6">
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4 min-w-0">
             <div>
               <h2 className="text-base font-bold text-gray-900">Manual Publish</h2>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -436,12 +436,12 @@ export default function AdminLinkedInPage() {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col md:flex-row md:items-center gap-3 min-w-0">
               <select
                 value={selectedBlogId}
                 onChange={(e) => setSelectedBlogId(e.target.value)}
                 disabled={summary.publishedBlogs.length === 0}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full min-w-0 md:flex-1 max-w-full truncate px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {summary.publishedBlogs.length === 0 ? (
                   <option value="">No published blog posts found</option>
@@ -458,7 +458,7 @@ export default function AdminLinkedInPage() {
                 type="button"
                 onClick={handleManualPublish}
                 disabled={!isConnected || !selectedBlogId || publishing}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition-colors shrink-0"
+                className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition-colors shrink-0 whitespace-nowrap"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{publishing ? 'Publishing...' : 'Publish to LinkedIn'}</span>
@@ -466,12 +466,12 @@ export default function AdminLinkedInPage() {
             </div>
           </div>
 
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4 min-w-0">
             <h2 className="text-base font-bold text-gray-900">Recent LinkedIn Share Log</h2>
             {summary.recentShares.length === 0 ? (
               <p className="text-xs text-gray-500">No LinkedIn shares recorded yet.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500">
