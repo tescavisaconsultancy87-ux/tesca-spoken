@@ -2,13 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
 
 const CLICKABLE_SELECTOR =
   'a, button, [role="button"], input[type="submit"], input[type="button"], summary, [data-clickable], [onclick]';
 
 const IGNORED_BACKGROUND_URL =
-  /(stats|presence|heartbeat|notifications|analytics|posthog|googletagmanager|google-analytics|gtag\/js|clarity\.ms|ingest)/i;
+  /(stats|presence|heartbeat|notifications|announcements|google-rating|leads-count|health|report-client-error|analytics|posthog|googletagmanager|google-analytics|gtag\/js|clarity\.ms|ingest)/i;
 
 function isNavigableAnchor(anchor: HTMLAnchorElement, event: MouseEvent): boolean {
   const href = anchor.getAttribute('href');
@@ -44,27 +43,14 @@ export default function NavigationProgressBar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [visible, setVisible] = useState(false);
-  const [showBadge, setShowBadge] = useState(false);
-  const [badgeLabel, setBadgeLabel] = useState('Loading...');
-  const [progress, setProgress] = useState(0);
 
-  const modeRef = useRef<'idle' | 'pulse' | 'nav' | 'fetch'>('idle');
+  const modeRef = useRef<'idle' | 'nav' | 'fetch'>('idle');
   const lastClickAtRef = useRef(0);
   const activeFetchCountRef = useRef(0);
-  const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialRouteRef = useRef(true);
 
   const clearTimers = useCallback(() => {
-    if (progressTimerRef.current) {
-      clearInterval(progressTimerRef.current);
-      progressTimerRef.current = null;
-    }
-    if (hideTimerRef.current) {
-      clearTimeout(hideTimerRef.current);
-      hideTimerRef.current = null;
-    }
     if (safetyTimeoutRef.current) {
       clearTimeout(safetyTimeoutRef.current);
       safetyTimeoutRef.current = null;
@@ -73,33 +59,21 @@ export default function NavigationProgressBar() {
 
   const stopLoading = useCallback(() => {
     clearTimers();
-    if (modeRef.current === 'idle') return;
     modeRef.current = 'idle';
-    setProgress(100);
-    hideTimerRef.current = setTimeout(() => {
-      setVisible(false);
-      setShowBadge(false);
-      setProgress(0);
-    }, 240);
+    setVisible(false);
+    if (typeof document !== 'undefined') {
+      document.body?.removeAttribute('aria-busy');
+    }
   }, [clearTimers]);
 
   const startLoading = useCallback(
-    (mode: 'nav' | 'fetch' = 'nav', label = 'Loading...') => {
+    (mode: 'nav' | 'fetch' = 'nav') => {
       clearTimers();
       modeRef.current = mode;
       setVisible(true);
-      setShowBadge(true);
-      setBadgeLabel(label);
-      setProgress((prev) => (prev > 22 && prev < 90 ? prev : 28));
-
-      progressTimerRef.current = setInterval(() => {
-        setProgress((prev) => {
-          if (prev < 65) return prev + 10;
-          if (prev < 86) return prev + 3.5;
-          if (prev < 94) return prev + 0.6;
-          return prev;
-        });
-      }, 140);
+      if (typeof document !== 'undefined') {
+        document.body?.setAttribute('aria-busy', 'true');
+      }
 
       safetyTimeoutRef.current = setTimeout(() => {
         activeFetchCountRef.current = 0;
@@ -108,27 +82,6 @@ export default function NavigationProgressBar() {
     },
     [clearTimers, stopLoading]
   );
-
-  const pulseFeedback = useCallback(() => {
-    if (modeRef.current === 'nav' || modeRef.current === 'fetch') return;
-    clearTimers();
-    modeRef.current = 'pulse';
-    setVisible(true);
-    setShowBadge(false);
-    setProgress(45);
-
-    hideTimerRef.current = setTimeout(() => {
-      if (modeRef.current !== 'pulse') return;
-      setProgress(100);
-      hideTimerRef.current = setTimeout(() => {
-        if (modeRef.current === 'pulse') {
-          modeRef.current = 'idle';
-          setVisible(false);
-          setProgress(0);
-        }
-      }, 200);
-    }, 110);
-  }, [clearTimers]);
 
   // Complete route loader when pathname or searchParams update
   useEffect(() => {
@@ -155,6 +108,13 @@ export default function NavigationProgressBar() {
     };
 
     const handleClick = (e: MouseEvent) => {
+      // Block extra clicks while a navigation or API action is actively processing
+      if (modeRef.current === 'nav' || modeRef.current === 'fetch') {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       const rawTarget = e.target;
       if (!(rawTarget instanceof Element)) return;
 
@@ -176,17 +136,18 @@ export default function NavigationProgressBar() {
           : (rawTarget.closest('a') as HTMLAnchorElement | null);
 
       if (anchor && isNavigableAnchor(anchor, e)) {
-        startLoading('nav', 'Loading...');
-      } else {
-        pulseFeedback();
+        startLoading('nav');
       }
     };
 
-    const handleSubmit = () => {
-      lastClickAtRef.current = Date.now();
-      if (modeRef.current !== 'nav') {
-        startLoading('fetch', 'Processing...');
+    const handleSubmit = (e: SubmitEvent) => {
+      if (modeRef.current === 'nav' || modeRef.current === 'fetch') {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
       }
+      lastClickAtRef.current = Date.now();
+      startLoading('fetch');
     };
 
     // Detect programmatic router.push(...) navigations from buttons
@@ -204,7 +165,7 @@ export default function NavigationProgressBar() {
             (targetUrl.pathname !== window.location.pathname ||
               targetUrl.search !== window.location.search)
           ) {
-            startLoading('nav', 'Loading...');
+            startLoading('nav');
           }
         } catch {
           // ignore malformed URL
@@ -236,7 +197,7 @@ export default function NavigationProgressBar() {
 
       activeFetchCountRef.current += 1;
       if (modeRef.current !== 'nav') {
-        startLoading('fetch', 'Loading...');
+        startLoading('fetch');
       }
 
       try {
@@ -249,13 +210,14 @@ export default function NavigationProgressBar() {
       }
     };
 
-    const handleManualStart = () => startLoading('nav', 'Loading...');
+    const handleManualStart = () => startLoading('nav');
     const handleManualStop = () => stopLoading();
     const handlePageShow = () => stopLoading();
 
     window.addEventListener('tesca:nav-start', handleManualStart);
     window.addEventListener('tesca:nav-stop', handleManualStop);
     window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('popstate', handlePageShow);
     document.addEventListener('click', handleClick, { capture: true });
     document.addEventListener('submit', handleSubmit, { capture: true });
 
@@ -265,38 +227,31 @@ export default function NavigationProgressBar() {
       window.removeEventListener('tesca:nav-start', handleManualStart);
       window.removeEventListener('tesca:nav-stop', handleManualStop);
       window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('popstate', handlePageShow);
       window.history.pushState = originalPushState;
       window.fetch = originalFetch;
+      document.body?.removeAttribute('aria-busy');
       clearTimers();
     };
-  }, [clearTimers, pulseFeedback, startLoading, stopLoading]);
+  }, [clearTimers, startLoading, stopLoading]);
 
   if (!visible) return null;
 
   return (
-    <>
-      <div
-        aria-hidden="true"
-        className="fixed top-0 left-0 right-0 h-[3.5px] z-[999999] pointer-events-none transition-all duration-200 ease-out overflow-hidden"
-      >
-        <div
-          className="h-full bg-gradient-to-r from-[#067779] via-[#0d9488] to-[#F97823] shadow-[0_0_12px_#0d9488,0_0_5px_#067779] transition-all duration-200 ease-out"
-          style={{ width: `${progress}%` }}
+    <div
+      role="status"
+      aria-live="assertive"
+      aria-busy="true"
+      aria-label="Loading..."
+      className="fixed inset-0 z-[999998] flex items-center justify-center bg-slate-950/30 backdrop-blur-[2px] pointer-events-auto cursor-wait select-none touch-none"
+    >
+      <div className="w-14 h-14 rounded-full bg-white/95 border border-[#067779]/15 shadow-[0_12px_32px_rgba(15,23,42,0.22)] flex items-center justify-center">
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-full border-[3px] border-[#067779]/20 border-t-[#067779] animate-spin"
         />
       </div>
-
-      {showBadge && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-4 right-4 z-[999999] pointer-events-none transition-opacity duration-200"
-        >
-          <div className="bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.12)] border border-primary/20 flex items-center gap-2 text-xs font-bold text-primary">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-            <span>{badgeLabel}</span>
-          </div>
-        </div>
-      )}
-    </>
+      <span className="sr-only">Processing, please wait...</span>
+    </div>
   );
 }

@@ -1,15 +1,19 @@
-import React from 'react';
-
 export default function RootLoading() {
   return (
-    <div className="fixed inset-0 z-[99998] flex items-center justify-center bg-white/80 backdrop-blur-sm">
-      <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-white/90 shadow-soft-xl border border-slate-100">
-        <div className="relative h-10 w-10">
-          <div className="absolute inset-0 rounded-full border-3 border-teal-100" />
-          <div className="absolute inset-0 rounded-full border-3 border-[#067779] border-t-transparent animate-spin" />
-        </div>
-        <p className="text-xs font-bold text-[#067779] tracking-wide">Loading page...</p>
+    <div
+      role="status"
+      aria-live="assertive"
+      aria-busy="true"
+      aria-label="Loading..."
+      className="fixed inset-0 z-[999998] flex items-center justify-center bg-slate-950/30 backdrop-blur-[2px] pointer-events-auto cursor-wait select-none touch-none"
+    >
+      <div className="w-14 h-14 rounded-full bg-white/95 border border-[#067779]/15 shadow-[0_12px_32px_rgba(15,23,42,0.22)] flex items-center justify-center">
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-full border-[3px] border-[#067779]/20 border-t-[#067779] animate-spin"
+        />
       </div>
+      <span className="sr-only">Processing, please wait...</span>
     </div>
   );
 }
