@@ -305,5 +305,19 @@
   margin: 1rem 0;
 }
 
+/* Global instant click / tap feedback for buttons, links, and interactive controls */
+[data-tap-active="true"] {
+  transform: scale(0.97) !important;
+  opacity: 0.84 !important;
+  transition: transform 120ms ease-out, opacity 120ms ease-out !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tap-active="true"] {
+    transform: none !important;
+    opacity: 0.78 !important;
+  }
+}
+
 
 
