@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { db } from '@/lib/db';
+import { pickUniqueBlogImage } from '@/lib/blogImages';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -8,6 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const post = await db.getBlogPostBySlug(slug);
 
     if (post) {
+      const resolvedImage = post.image_url || pickUniqueBlogImage(post);
       return {
         title: `${post.title} — TESCA Spoken English Blog`,
         description: post.excerpt?.substring(0, 160) || 'Read this article from the TESCA Spoken English blog.',
@@ -21,13 +23,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
           type: 'article',
           publishedTime: post.created_at,
           authors: [post.author || 'TESCA Spoken English'],
-          images: post.image_url ? [{ url: post.image_url, width: 1200, height: 630 }] : [{ url: '/og-image.jpg', width: 1200, height: 630 }],
+          images: [{ url: resolvedImage, width: 1200, height: 630 }],
         },
         twitter: {
           card: 'summary_large_image',
           title: post.title,
           description: post.excerpt?.substring(0, 160) || 'Read this article from the TESCA Spoken English blog.',
-          images: post.image_url ? [post.image_url] : ['/og-image.jpg'],
+          images: [resolvedImage],
         },
       };
     }

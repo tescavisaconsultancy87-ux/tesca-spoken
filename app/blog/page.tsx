@@ -17,6 +17,7 @@ import {
   isBlogCacheFresh,
   type BlogPostItem,
 } from '@/lib/blogCache';
+import { pickUniqueBlogImage } from '@/lib/blogImages';
 
 const CATEGORIES = ['Spoken English', 'IELTS', 'PTE'] as const;
 
@@ -93,6 +94,20 @@ export default function BlogPage() {
         return 'bg-teal-50/95 text-teal-700 border-teal-200/80';
     }
   };
+
+  const resolvedImageBySlug = (() => {
+    const used = new Set<string>();
+    const map = new Map<string, string>();
+    const oldestFirst = [...posts].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    for (const p of oldestFirst) {
+      const chosen = pickUniqueBlogImage(p, used);
+      used.add(chosen);
+      map.set(p.slug, chosen);
+    }
+    return map;
+  })();
 
   const filteredPosts = posts.filter((post) => {
     if (selectedCategory === 'All') return true;
@@ -175,21 +190,13 @@ export default function BlogPage() {
                           {post.category || 'Spoken English'}
                         </span>
                       </div>
-                      {post.image_url ? (
-                        <Image
-                          src={post.image_url}
-                          alt={post.title}
-                          fill
-                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 330px"
-                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-50">
-                          <span className="font-heading text-4xl font-bold text-primary/30">
-                            {post.title.charAt(0)}
-                          </span>
-                        </div>
-                      )}
+                      <Image
+                        src={resolvedImageBySlug.get(post.slug) || pickUniqueBlogImage(post)}
+                        alt={post.title}
+                        fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 330px"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
 
                       {/* Instant click confirmation overlay */}

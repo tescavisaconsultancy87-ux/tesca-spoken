@@ -13,6 +13,7 @@ import Image from 'next/image';
 import BlogReaderStats from '@/components/BlogReaderStats';
 
 import { getCachedBlogPostBySlug, type BlogPostItem } from '@/lib/blogCache';
+import { pickUniqueBlogImage } from '@/lib/blogImages';
 
 export default function BlogPostPage() {
   const params = useParams();
@@ -145,20 +146,18 @@ export default function BlogPostPage() {
             </section>
 
             {/* Featured Image */}
-            {post.image_url && (
-              <div className="container-x max-w-md mx-auto -mt-8 relative z-20">
-                <div className="relative aspect-square rounded-3xl overflow-hidden border border-black/5 shadow-soft-lg">
-                  <Image
-                    src={post.image_url}
-                    alt={post.title}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 448px"
-                    priority
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+            <div className="container-x max-w-md mx-auto -mt-8 relative z-20">
+              <div className="relative aspect-square rounded-3xl overflow-hidden border border-black/5 shadow-soft-lg">
+                <Image
+                  src={post.image_url || pickUniqueBlogImage(post)}
+                  alt={post.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 448px"
+                  priority
+                  className="w-full h-full object-cover"
+                />
               </div>
-            )}
+            </div>
 
             {/* Content */}
             <section className="relative bg-white py-16 lg:py-20">

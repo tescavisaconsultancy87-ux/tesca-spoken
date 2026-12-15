@@ -4,6 +4,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { pickUniqueBlogImage } from './blogImages';
 
 export const LINKEDIN_API_VERSION = '202611';
 export const LINKEDIN_SCOPES = ['openid', 'profile', 'w_member_social'] as const;
@@ -557,12 +558,18 @@ export async function fetchLinkedInMemberInfo(accessToken: string) {
   };
 }
 
-function selectThumbnailImageUrl(post: BlogPostForLinkedIn, siteUrl = DEFAULT_SITE_URL): string {
+function selectThumbnailImageUrl(
+  post: BlogPostForLinkedIn,
+  siteUrl = DEFAULT_SITE_URL,
+  usedUrls: Set<string> = new Set(),
+): string {
   const baseUrl = siteUrl.replace(/\/+$/, '');
   const rawThumb = post.image_url ? String(post.image_url).trim() : '';
-  if (rawThumb && /^https?:\/\//i.test(rawThumb)) {
+  if (rawThumb && /^https?:\/\//i.test(rawThumb) && !/\/og-image\.jpg$/i.test(rawThumb) && !usedUrls.has(rawThumb)) {
     return rawThumb;
   }
+  const picked = pickUniqueBlogImage(post, usedUrls);
+  if (picked) return picked;
   if (rawThumb && rawThumb.startsWith('/')) {
     return `${baseUrl}${rawThumb}`;
   }
@@ -1018,13 +1025,42 @@ export async function shareBlogPostWithSupabase({
     }
   }
 
-  // 4. Mark pending to guard against concurrent runs
+  // 4. Ensure this LinkedIn post receives a unique, content-matched photo (no repeats across posts)
+  let postForShare: BlogPostForLinkedIn = post;
+  try {
+    const { data: recentRows } = await supabase
+      .from('blog_posts')
+      .select('id, image_url')
+      .is('deleted_at', null)
+      .neq('id', post.id)
+      .order('created_at', { ascending: false })
+      .limit(120);
+
+    const usedUrls = new Set(
+      (recentRows || [])
+        .map((r) => (r.image_url ? String(r.image_url).trim() : ''))
+        .filter((u) => /^https?:\/\//i.test(u)),
+    );
+    const chosenUrl = selectThumbnailImageUrl(post, siteUrl, usedUrls);
+    postForShare = { ...post, image_url: chosenUrl };
+
+    if ((!post.image_url || /\/og-image\.jpg$/i.test(post.image_url)) && chosenUrl) {
+      await supabase
+        .from('blog_posts')
+        .update({ image_url: chosenUrl })
+        .eq('id', post.id);
+    }
+  } catch {
+    // Non-fatal: createLinkedInArticlePost will fall back cleanly
+  }
+
+  // 5. Mark pending to guard against concurrent runs
   await recordShareResult({ status: 'pending', error_message: null });
 
   const publishRes = await createLinkedInArticlePost({
     accessToken,
     memberUrn: conn.member_urn,
-    post,
+    post: postForShare,
     siteUrl,
     groqApiKey,
   });

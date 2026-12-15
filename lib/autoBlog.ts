@@ -12,6 +12,7 @@ import {
   type BlogPostForLinkedIn,
   type LinkedInShareResult,
 } from './linkedin';
+import { pickUniqueBlogImage } from './blogImages';
 
 export type BlogCategory = 'Spoken English' | 'IELTS' | 'PTE';
 
@@ -33,37 +34,10 @@ interface ExistingPostRef {
   source_type?: string | null;
   auto_publish_date?: string | null;
   created_at?: string | null;
+  image_url?: string | null;
 }
 
 const AUTO_BLOG_AUTHOR = 'TESCA Spoken English';
-
-// Curated verified Pexels cover photos (already permitted in next.config.ts)
-const COVER_POOL: Record<BlogCategory, string[]> = {
-  'Spoken English': [
-    'https://images.pexels.com/photos/4145153/pexels-photo-4145153.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/5905709/pexels-photo-5905709.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3184328/pexels-photo-3184328.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3762800/pexels-photo-3762800.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/1181534/pexels-photo-1181534.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3184292/pexels-photo-3184292.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/7129713/pexels-photo-7129713.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/256417/pexels-photo-256417.jpeg?auto=compress&cs=tinysrgb&w=800',
-  ],
-  IELTS: [
-    'https://images.pexels.com/photos/1438072/pexels-photo-1438072.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/5212702/pexels-photo-5212702.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/210661/pexels-photo-210661.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3771074/pexels-photo-3771074.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/590022/pexels-photo-590022.jpeg?auto=compress&cs=tinysrgb&w=800',
-  ],
-  PTE: [
-    'https://images.pexels.com/photos/5212343/pexels-photo-5212343.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3760067/pexels-photo-3760067.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/669615/pexels-photo-669615.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/261909/pexels-photo-261909.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3184306/pexels-photo-3184306.jpeg?auto=compress&cs=tinysrgb&w=800',
-  ],
-};
 
 const RSS_QUERIES: { category: BlogCategory; url: string }[] = [
   {
@@ -377,14 +351,6 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function deterministicHash(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}
-
 /**
  * Fetches live trending headlines from public Google News RSS feeds (no API key).
  */
@@ -568,12 +534,6 @@ function hasPublishedToday(existing: ExistingPostRef[], todayIst: string): boole
   return false;
 }
 
-function pickCoverImage(category: BlogCategory, seedKey: string): string {
-  const pool = COVER_POOL[category];
-  const idx = deterministicHash(seedKey) % pool.length;
-  return pool[idx];
-}
-
 export interface AutoPublishResult {
   created: boolean;
   reason: string;
@@ -600,7 +560,7 @@ export async function ensureDailyAutoBlog(
   let existingPosts: ExistingPostRef[] = [];
   const primaryQuery = await adminClient
     .from('blog_posts')
-    .select('slug, title, topic_key, source_type, auto_publish_date, created_at')
+    .select('slug, title, topic_key, source_type, auto_publish_date, created_at, image_url')
     .is('deleted_at', null)
     .order('created_at', { ascending: false })
     .limit(250);
@@ -609,7 +569,7 @@ export async function ensureDailyAutoBlog(
     // Graceful fallback if new columns aren't migrated yet
     const fallbackQuery = await adminClient
       .from('blog_posts')
-      .select('slug, title, created_at')
+      .select('slug, title, created_at, image_url')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(250);
@@ -695,6 +655,24 @@ export async function ensureDailyAutoBlog(
     ? `daily-${todayIst}-${baseSlug}`.slice(0, 88)
     : baseSlug;
 
+  const usedImageUrls = new Set(
+    existingPosts
+      .map((p) => (p.image_url ? String(p.image_url).trim() : ''))
+      .filter((u) => /^https?:\/\//i.test(u))
+  );
+
+  const uniqueImageUrl = pickUniqueBlogImage(
+    {
+      slug: uniqueSlug,
+      title: selectedSeed.title,
+      category: selectedSeed.category,
+      excerpt,
+      content,
+      keywords: selectedSeed.keywords,
+    },
+    usedImageUrls,
+  );
+
   const insertPayload: Record<string, unknown> = {
     title: selectedSeed.title,
     slug: uniqueSlug,
@@ -702,7 +680,7 @@ export async function ensureDailyAutoBlog(
     content,
     author: AUTO_BLOG_AUTHOR,
     category: selectedSeed.category,
-    image_url: pickCoverImage(selectedSeed.category, selectedSeed.key),
+    image_url: uniqueImageUrl,
     published: true,
     created_at: new Date().toISOString(),
     source_type: 'auto',
