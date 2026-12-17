@@ -388,6 +388,7 @@ export default function ReviewGeneratorClient() {
   const [selectedVisaTypes, setSelectedVisaTypes] = useState<string[]>([]);
   const [selectedHighlights, setSelectedHighlights] = useState<string[]>([]);
   const [selectedKeywords, setSelectedKeywords] = useState<KeywordOption[]>([]);
+  const [reviewerName, setReviewerName] = useState<string>('');
   const [reviewText, setReviewText] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copyStatus, setCopyStatus] = useState<string>('Ready to copy');
@@ -395,6 +396,7 @@ export default function ReviewGeneratorClient() {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const nameDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentBranchObj = BRANCHES.find((b) => b.id === selectedBranch) || BRANCHES[0];
 
@@ -406,6 +408,7 @@ export default function ReviewGeneratorClient() {
       highlights = selectedHighlights,
       keywords = selectedKeywords,
       visaTypes = selectedVisaTypes,
+      customName = reviewerName,
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -417,6 +420,7 @@ export default function ReviewGeneratorClient() {
 
       const branchObj = BRANCHES.find((b) => b.id === branchId) || BRANCHES[0];
       const keywordArg: KeywordOption | string[] = keywords.length > 0 ? keywords : 'auto';
+      const cleanName = customName.trim();
       const hasVisa = visaTypes.length > 0;
       const effectiveCourses =
         courses.length > 0 ? courses : hasVisa ? [] : ['Spoken English'];
@@ -440,6 +444,7 @@ export default function ReviewGeneratorClient() {
             visaTypes,
             highlights: effectiveHighlights,
             keywords: keywords.length > 0 ? keywords : ['auto'],
+            reviewerName: cleanName,
           }),
         });
 
@@ -448,9 +453,9 @@ export default function ReviewGeneratorClient() {
           const data = await res.json();
           generated =
             data.review?.trim() ||
-            getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes);
+            getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes, cleanName);
         } else {
-          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes);
+          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes, cleanName);
         }
 
         const elapsed = Date.now() - startTime;
@@ -463,7 +468,9 @@ export default function ReviewGeneratorClient() {
         setReviewText(generated);
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setReviewText(getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes));
+        setReviewText(
+          getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes, cleanName),
+        );
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -471,14 +478,15 @@ export default function ReviewGeneratorClient() {
         }
       }
     },
-    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords, selectedVisaTypes],
+    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords, selectedVisaTypes, reviewerName],
   );
 
   /* Auto-generate initial review on mount */
   useEffect(() => {
-    void generateReview('sarthana', [], [], [], []);
+    void generateReview('sarthana', [], [], [], [], '');
     return () => {
       abortControllerRef.current?.abort();
+      if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -509,6 +517,22 @@ export default function ReviewGeneratorClient() {
     } catch {
       return false;
     }
+  };
+
+  /* ── Optional Reviewer Name Input (Debounced 600ms) ── */
+  const handleReviewerNameChange = (value: string) => {
+    setReviewerName(value);
+    if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
+    nameDebounceRef.current = setTimeout(() => {
+      void generateReview(
+        selectedBranch,
+        selectedCourses,
+        selectedHighlights,
+        selectedKeywords,
+        selectedVisaTypes,
+        value,
+      );
+    }, 600);
   };
 
   /* ── Quick Copy Button inside Textarea ── */
@@ -825,6 +849,44 @@ export default function ReviewGeneratorClient() {
                     </motion.button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* ── Section 6: Optional Reviewer Name Input ── */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="reviewer-name-input"
+                className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans"
+              >
+                6. YOUR NAME <span className="text-slate-400 font-normal">(OPTIONAL • ADDED INTO REVIEW)</span>
+              </label>
+              <div className="relative">
+                <input
+                  id="reviewer-name-input"
+                  type="text"
+                  maxLength={40}
+                  autoComplete="name"
+                  value={reviewerName}
+                  onChange={(e) => handleReviewerNameChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
+                      void generateReview();
+                    }
+                  }}
+                  placeholder="e.g. Priya Patel (leave blank if optional)"
+                  className="w-full px-3.5 py-2.5 pr-16 rounded-xl border border-slate-200 bg-slate-50/80 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all font-sans min-h-[44px]"
+                />
+                {reviewerName.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => handleReviewerNameChange('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
             </div>
 
