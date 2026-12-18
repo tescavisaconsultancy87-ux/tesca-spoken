@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Plus, Trash2, ShieldAlert, Star, CheckCircle, EyeOff, X } from 'lucide-react';
+import { Search, Plus, Trash2, ShieldAlert, Star, CheckCircle, EyeOff, X, MessageSquareReply } from 'lucide-react';
 import { db } from '@/lib/db';
 import {
   AlertDialog,
@@ -15,6 +15,7 @@ import {
   AlertDialogClose,
 } from '@/components/animate-ui/primitives/base/alert-dialog';
 import { SaveToggle, ButtonStatus } from '@/components/ui/SaveToggle';
+import OwnerReplyGeneratorCard, { type OwnerReplyPrefill } from '@/components/admin/OwnerReplyGeneratorCard';
 import toast from '@/lib/toast';
 
 interface Testimonial {
@@ -33,6 +34,7 @@ export default function AdminTestimonialsPage() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteTestimonialId, setDeleteTestimonialId] = useState<string | null>(null);
+  const [replyPrefill, setReplyPrefill] = useState<OwnerReplyPrefill | null>(null);
 
   const loadTestimonials = async () => {
     try {
@@ -116,6 +118,9 @@ export default function AdminTestimonialsPage() {
           Add Review
         </button>
       </div>
+
+      {/* Owner Reply Generator Tool */}
+      <OwnerReplyGeneratorCard prefill={replyPrefill} />
 
       {/* Toolbar */}
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
@@ -245,6 +250,22 @@ export default function AdminTestimonialsPage() {
             <div className="pt-3 border-t border-gray-50 flex items-center justify-between text-[10px] font-bold text-gray-400 uppercase tracking-wider">
               <span>Date: {t.date}</span>
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReplyPrefill({
+                      reviewerName: t.name,
+                      topic: t.course,
+                      reviewSnippet: t.message,
+                      nonce: Date.now(),
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-100 hover:bg-indigo-50 text-indigo-600 text-xs font-bold transition-all cursor-pointer"
+                  title="Draft Owner Reply for this reviewer"
+                >
+                  <MessageSquareReply className="h-3.5 w-3.5" />
+                  Reply
+                </button>
                 <button
                   onClick={() => handleToggleStatus(t.id, t.status)}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${

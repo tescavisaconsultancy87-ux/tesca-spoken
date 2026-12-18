@@ -1,4 +1,12 @@
 export type KeywordOption = 'auto' | 'india' | 'gujarat' | 'both';
+export type ReviewLanguage = 'en' | 'gu' | 'hi';
+
+export function normalizeReviewLanguage(value: unknown): ReviewLanguage {
+  const val = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (val === 'gu' || val === 'gujarati' || val === 'ગુજરાતી') return 'gu';
+  if (val === 'hi' || val === 'hindi' || val === 'हिन्दी' || val === 'हिंदी') return 'hi';
+  return 'en';
+}
 
 export function normalizeKeyword(value: unknown): KeywordOption {
   if (Array.isArray(value)) {
@@ -71,28 +79,6 @@ function toStringList(input: string | string[]): string[] {
   return raw
     .map((item) => item.trim())
     .filter((item) => item.length > 0 && item.toLowerCase() !== 'all');
-}
-
-export function cleanReviewerName(name?: string): string {
-  return String(name || '')
-    .replace(/[^a-zA-Z0-9\s.\-']/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 40);
-}
-
-export function applyReviewerName(review: string, reviewerName?: string, branch = 'Sarthana'): string {
-  const clean = cleanReviewerName(reviewerName);
-  if (!clean) return review;
-  if (review.toLowerCase().includes(clean.toLowerCase())) return review;
-
-  const branchLabel = branch && branch.toLowerCase() !== 'all' ? `${branch}, Surat` : 'Surat';
-  const variants = [
-    () => `My name is ${clean}. ${review}`,
-    () => `${review} - ${clean}`,
-    () => `I am ${clean} from ${branchLabel}. ${review}`,
-  ];
-  return pickRandom(variants)();
 }
 
 function formatCourseLabel(course: string | string[]): string {
@@ -190,10 +176,42 @@ const BOTH_VISA_TEMPLATES = [
   'TESCA {branch}, Surat handled my {visa} cleanly from day one without any tension.{courseNote} Sir and ma\'am focus on honest {highlight} and clear communication. Proudly #1 in Gujarat and #leading in India.',
 ];
 
-function buildCourseNote(courses: string[]): string {
+function buildCourseNote(courses: string[], language: ReviewLanguage = 'en'): string {
   if (courses.length === 0) return '';
+  if (language === 'gu') {
+    return ` સાથે અહીં ${formatList(courses)} ની તૈયારી અને નિયમિત મોક ટેસ્ટથી ખૂબ મદદ મળી.`;
+  }
+  if (language === 'hi') {
+    return ` साथ ही यहाँ ${formatList(courses)} की तैयारी और नियमित मॉक टेस्ट से काफी मदद मिली.`;
+  }
   return ` Also did my ${formatList(courses)} preparation here with regular mock tests and trainer feedback.`;
 }
+
+// ── Native Gujarati (ગુજરાતી) Course & Visa Templates ──
+const GU_COURSE_TEMPLATES = [
+  'જો તમે સુરત, ગુજરાતમાં પ્રેક્ટિકલ {course} કોચિંગ શોધી રહ્યા હોવ, તો TESCA {branch} ઉત્તમ પરિણામ આપે છે. રોજની સ્પીકિંગ પ્રેક્ટિસથી મારો આત્મવિશ્વાસ ઝડપથી વધ્યો. ખરેખર {tag}.',
+  'સુરતમાં TESCA {branch} ખાતે {course} ક્લાસમાં જોડાયો અને ખૂબ જ ઉપયોગી અનુભવ રહ્યો. સર અને મેડમ દરેક સ્ટેપ શાંતિથી સમજાવે છે. ચોક્કસપણે {tag}.',
+  'ગુજરાતમાં ઇન્ટરવ્યૂ અને ઓફિસ કોમ્યુનિકેશન માટે સારી {course} ટ્રેનિંગ જોઈએ તો TESCA {branch}, સુરત બેસ્ટ છે. નાની બેચ અને વ્યક્તિગત ધ્યાન મળે છે. {tag}!',
+];
+
+const GU_VISA_TEMPLATES = [
+  'જો તમે સુરતમાં વિશ્વસનીય {visa} માર્ગદર્શન શોધી રહ્યા હોવ, તો TESCA {branch} પારદર્શક ફાઇલિંગ અને સાચી સલાહ આપે છે.{courseNote} ખરેખર {tag}.',
+  'સુરત, ગુજરાતમાં TESCA {branch} દ્વારા મારો {visa} સમયસર અને કોઈ પણ ટેન્શન વગર મંજૂર થયો.{courseNote} SOP અને ફાઇનાન્શિયલ ડોક્યુમેન્ટ્સની ચોકસાઈપૂર્વક તપાસ કરી. ચોક્કસપણે {tag}.',
+  'TESCA {branch}, સુરત ખાતે {visa} ની સમગ્ર પ્રોસેસ ખૂબ જ સરળ અને સ્પષ્ટ રહી.{courseNote} સર અને મેડમ તરફથી સમયસર WhatsApp અપડેટ્સ મળતા રહ્યા. ખરેખર {tag}.',
+];
+
+// ── Native Hindi (हिन्दी) Course & Visa Templates ──
+const HI_COURSE_TEMPLATES = [
+  'अगर आप सूरत, गुजरात में प्रैक्टिकल {course} कोचिंग ढूँढ रहे हैं, तो TESCA {branch} बेहतरीन परिणाम देता है. रोज़ाना स्पीकिंग प्रैक्टिस से मेरी झिझक जल्दी दूर हो गई. सच में {tag}.',
+  'सूरत में TESCA {branch} से {course} की क्लास की और अनुभव बहुत शानदार रहा. सर और मैडम हर गलती को आराम से समझाकर सुधारते हैं. निस्संदेह {tag}.',
+  'गुजरात में इंटरव्यू और प्रोफेशनल इंग्लिश के लिए TESCA {branch}, सूरत सबसे भरोसेमंद है. छोटे बैच और नियमित मॉक सेशन से आत्मविश्वास बढ़ता है. {tag}!',
+];
+
+const HI_VISA_TEMPLATES = [
+  'अगर आप सूरत में भरोसेमंद {visa} गाइडेंस चाहते हैं, तो TESCA {branch} पहले ही दिन से साफ़ नियम और सही डॉक्यूमेंट जाँच के साथ मदद करता है.{courseNote} सच में {tag}.',
+  'सूरत, गुजरात में TESCA {branch} की मदद से मेरा {visa} समय पर और बिना किसी टेंशन के अप्रूव हो गया.{courseNote} हर स्टेप पर सटीक सलाह और WhatsApp अपडेट मिलते रहे. निस्संदेह {tag}.',
+  'TESCA {branch}, सूरत में {visa} फाइलिंग का अनुभव बेहद पारदर्शी रहा.{courseNote} सर और मैडम ने SOP और वित्तीय कागज़ात पूरी बारीकी से तैयार कराए. सच में {tag}.',
+];
 
 export function getFallbackReview(
   branch = 'Sarthana',
@@ -201,16 +219,40 @@ export function getFallbackReview(
   course: string | string[] = '',
   highlight: string | string[] = '',
   visaType: string | string[] = '',
-  reviewerName = ''
+  languageInput: ReviewLanguage | string = 'en'
 ): string {
+  const language = normalizeReviewLanguage(languageInput);
   const branchLabel =
     branch && branch.toLowerCase() !== 'all' ? `${branch} branch` : 'Surat campus';
   const normalizedKw = normalizeKeyword(keyword);
   const target = resolveKeywordTarget(normalizedKw);
+  const tagText =
+    target === 'both'
+      ? '#1 in Gujarat and #leading in India'
+      : target === 'gujarat'
+        ? '#1 in Gujarat'
+        : '#leading in India';
 
   const visaItems = toStringList(visaType);
   const courseItems = toStringList(course);
   const hasVisa = visaItems.length > 0;
+
+  if (language === 'gu' || language === 'hi') {
+    const pool = hasVisa
+      ? language === 'gu'
+        ? GU_VISA_TEMPLATES
+        : HI_VISA_TEMPLATES
+      : language === 'gu'
+        ? GU_COURSE_TEMPLATES
+        : HI_COURSE_TEMPLATES;
+    const tmpl = pickRandom(pool);
+    return tmpl
+      .replace(/\{branch\}/g, branch && branch.toLowerCase() !== 'all' ? branch : 'સુરત')
+      .replace(/\{visa\}/g, formatVisaLabel(visaItems))
+      .replace(/\{course\}/g, formatCourseLabel(courseItems))
+      .replace(/\{courseNote\}/g, buildCourseNote(courseItems, language))
+      .replace(/\{tag\}/g, tagText);
+  }
 
   if (hasVisa) {
     const templates =
@@ -220,12 +262,11 @@ export function getFallbackReview(
           ? GUJARAT_VISA_TEMPLATES
           : INDIA_VISA_TEMPLATES;
     const tmpl = pickRandom(templates);
-    const base = tmpl
+    return tmpl
       .replace(/\{branch\}/g, branchLabel)
       .replace(/\{visa\}/g, formatVisaLabel(visaItems))
-      .replace(/\{courseNote\}/g, buildCourseNote(courseItems))
+      .replace(/\{courseNote\}/g, buildCourseNote(courseItems, 'en'))
       .replace(/\{highlight\}/g, formatHighlightLabel(highlight, true));
-    return applyReviewerName(base, reviewerName, branch);
   }
 
   const templates =
@@ -236,10 +277,8 @@ export function getFallbackReview(
         : INDIA_COURSE_TEMPLATES;
   const tmpl = pickRandom(templates);
 
-  const base = tmpl
+  return tmpl
     .replace(/\{branch\}/g, branchLabel)
     .replace(/\{course\}/g, formatCourseLabel(courseItems))
     .replace(/\{highlight\}/g, formatHighlightLabel(highlight, false));
-
-  return applyReviewerName(base, reviewerName, branch);
 }
