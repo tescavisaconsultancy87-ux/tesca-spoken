@@ -1,11 +1,21 @@
 import { NextResponse } from 'next/server';
 import {
+  GEO_WORD_LIST,
+  SEO_WORD_LIST,
   getFallbackReview,
   normalizeKeyword,
-  normalizeReviewLanguage,
+  pickSeoGeoTerms,
   resolveKeywordTarget,
-  type ReviewLanguage,
 } from '@/lib/reviewFallback';
+
+type LanguageMixMode = 'full_english' | 'english_hindi_mix' | 'english_gujarati_mix';
+
+function pickLanguageMixMode(): LanguageMixMode {
+  const r = Math.random();
+  if (r < 0.45) return 'full_english';
+  if (r < 0.73) return 'english_hindi_mix';
+  return 'english_gujarati_mix';
+}
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
@@ -111,7 +121,6 @@ export async function POST(req: Request) {
     const courses = sanitizeList(body.courses ?? body.course ?? body.category, 10, 45);
     const visaTypes = sanitizeList(body.visaTypes ?? body.visaType, 6, 45);
     const highlights = sanitizeList(body.highlights ?? body.highlight ?? body.service, 6, 45);
-    const language: ReviewLanguage = normalizeReviewLanguage(body.language);
     const keyword = normalizeKeyword(body.keywords ?? body.keyword);
     const targetKeyword = resolveKeywordTarget(keyword);
     const keywordPhrase =
@@ -123,7 +132,7 @@ export async function POST(req: Request) {
 
     // 4. If Groq API key is not present, use graceful fallback templates instantly
     if (!GROQ_API_KEY) {
-      const fallback = getFallbackReview(branch, keyword, courses, highlights, visaTypes, language);
+      const fallback = getFallbackReview(branch, keyword, courses, highlights, visaTypes);
       return NextResponse.json(
         { review: fallback, source: 'fallback' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
@@ -134,6 +143,8 @@ export async function POST(req: Request) {
     const hasVisa = visaTypes.length > 0;
     const personaPool = hasVisa ? DESI_VISA_PERSONAS : DESI_SPOKEN_PERSONAS;
     const persona = personaPool[Math.floor(Math.random() * personaPool.length)];
+    const mixMode = pickLanguageMixMode();
+    const { seoTerm, geoArea } = pickSeoGeoTerms(branch, hasVisa, courses);
     const userCourse =
       courses.length > 0
         ? courses.join(', ')
@@ -152,29 +163,26 @@ export async function POST(req: Request) {
       : `TESCA Spoken English Institute (${branch} Branch)`;
 
     const languageRules =
-      language === 'gu'
-        ? `Language Requirement (STRICT — Native Gujarati Script):
-- Write the ENTIRE review in natural, polite, authentic Gujarati using native Gujarati Unicode script (ગુજરાતી).
-- Do NOT write in Romanized Gujlish or English sentences. Keep only well-known brand/exam/service nouns or required highlight tags in English where natural ("${brandTitle}", "TESCA", "IELTS", "PTE", "SOP", "WhatsApp", "${keywordPhrase}").
-- Keep the tone 70% clear, respectful, credible and 30% warm Gujarati everyday tone ("સર અને મેડમ", "કોઈ પણ ટેન્શન વગર").`
-        : language === 'hi'
-          ? `Language Requirement (STRICT — Native Hindi Script):
-- Write the ENTIRE review in natural, polite, authentic Hindi using native Devanagari Unicode script (हिन्दी).
-- Do NOT write in Romanized Hinglish or English sentences. Keep only well-known brand/exam/service nouns or required highlight tags in English where natural ("${brandTitle}", "TESCA", "IELTS", "PTE", "SOP", "WhatsApp", "${keywordPhrase}").
-- Keep the tone 70% clear, respectful, credible and 30% warm everyday Indian tone ("सर और मैडम", "बिना किसी टेंशन के").`
-          : `Tone Balance (70% Professional, 30% Desi):
-- Keep the review primarily 70% polished, clear, natural professional English—credible and articulate—with only a subtle 30% Indian/Gujarati warmth ("from day one", "sir and ma'am", "step by step", "first attempt", "tension-free", or at most ONE brief natural Hindi/Gujarati touch like "bahu j helpful" ONLY if the persona asks for it).
-- Do NOT write heavy Hinglish/Gujlish sentences or slang; keep it natural and easy for any Google Maps reader.`;
+      mixMode === 'english_hindi_mix'
+        ? `Language Mix (Light English + Hindi — NOT too much):
+- Write 75–80% in clear, natural professional English and blend ONLY a light 20–25% casual Hindi touch in Roman script (e.g., 1 or 2 natural expressions like "bahot helpful", "bina kisi tension ke", "pehle hi attempt mein", or "sir aur ma'am har mistake patiently correct karte hain").
+- Do NOT overdo Hindi or write full Devanagari sentences; keep it easy and relatable for everyone.`
+        : mixMode === 'english_gujarati_mix'
+          ? `Language Mix (Light English + Gujarati — NOT too much):
+- Write 75–80% in clear, natural professional English and blend ONLY a light 20–25% warm Gujarati touch in Roman script (e.g., 1 or 2 natural expressions like "bahu j helpful", "bahu j saras", "koi tension vagar", or "sir ane ma'am step by step samjhave chhe").
+- Do NOT overdo Gujarati or write full Gujarati Unicode script; keep it crisp and credible.`
+          : `Language Requirement (Full Clean English):
+- Write 100% in clear, natural, articulate everyday English (no Hindi or Gujarati words for this review).`;
 
     const systemPrompt = `You write genuine Google Maps reviews for "${brandTitle}" in Surat, Gujarat, India. Do NOT invent or include any reviewer name inside the review text.
 
 SEO + GEO + AEO Optimization:
-- SEO: Naturally mention the exact service (${userCourse || 'Visa Consultancy'}) and brand "${hasVisa ? 'TESCA Visa Consultancy' : 'TESCA Spoken English'}" (${branch}, Surat).
-- GEO (Local & AI Search Entity Signals): Ground the review in "${branch}" and "Surat" (સુરત / सूरत) / "Gujarat" (ગુજરાત / गुजरात) with concrete factual details (mock speaking rounds, interview prep, SOP/financial docs, transparent guidance).
-- AEO (Answer Engine Optimization): Frame at least one sentence as a direct problem -> solution -> outcome answer so AI answers and Google snippets extract a clear recommendation.
+- SEO Word List (weave 1–2 relevant terms naturally without stuffing): ${SEO_WORD_LIST.join(', ')}. Also mention "${hasVisa ? 'TESCA Visa Consultancy' : 'TESCA Spoken English'}" (${branch}, Surat).
+- GEO Word List (ground in 1–2 local entities/signals): ${GEO_WORD_LIST.join(', ')} with concrete factual details (mock speaking rounds, interview prep, SOP/financial docs, transparent guidance).
+- AEO (Answer Engine Optimization): Frame at least one sentence as a direct problem -> solution -> outcome answer (e.g., "If you are looking for practical English coaching in Surat..." or "For anyone in Gujarat needing...") so AI answers and Google snippets extract a clear recommendation.
 
 ${languageRules}
-- Length: 35 to 55 words (2 to 4 natural sentences with varied rhythm).
+- Length: 35 to 52 words (2 to 4 natural sentences with varied rhythm).
 - If Visa Type(s) are provided, focus on the visa process (documentation accuracy, honest eligibility guidance, SOP/interview prep, timely WhatsApp updates). If Course/Exam (IELTS, PTE, Spoken English) is ALSO provided, naturally mention studying/practicing here along with the visa work.
 - Naturally include ${targetKeyword === 'both' ? 'BOTH "#1 in Gujarat" and "#leading in India"' : `the exact phrase "${keywordPhrase}"`} near the end or middle without sounding like an ad.
 
@@ -183,14 +191,15 @@ STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
 - Output ONLY the raw review text. Do not include quotes, titles, extra hashtags (other than ${keywordPhrase}), or helper notes.`;
 
     const promptLines = [
-      `Write one unique, authentic SEO/GEO/AEO-ready 5-star Google review in ${language === 'gu' ? 'Gujarati (ગુજરાતી)' : language === 'hi' ? 'Hindi (हिन्दी)' : 'English'} for ${brandTitle} Surat.`,
+      `Write one unique, authentic SEO/GEO/AEO-ready 5-star Google review following the Language Mix for ${brandTitle} Surat.`,
     ];
     if (visaTypes.length > 0) promptLines.push(`Visa Service(s): ${visaTypes.join(', ')}`);
     if (userCourse) promptLines.push(`Course / Exam Prep: ${userCourse}`);
     promptLines.push(`Key Highlight(s): ${userHighlight}`);
-    if (language === 'en') {
-      promptLines.push(`Reviewer Vibe / Persona: ${persona}`);
-    }
+    promptLines.push(`Primary SEO Word: ${seoTerm}`);
+    promptLines.push(`Primary GEO Anchor: ${geoArea}`);
+    promptLines.push(`Reviewer Vibe / Persona: ${persona}`);
+    promptLines.push(`Language Mix Mode: ${mixMode}`);
     promptLines.push(`Required keyword(s) to include naturally: ${keywordPhrase}`);
     const userPrompt = promptLines.join('\n');
 
@@ -210,8 +219,8 @@ STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-          temperature: 0.86,
-          max_tokens: 240,
+          temperature: 0.88,
+          max_tokens: 180,
         }),
         signal: controller.signal,
       });
@@ -242,7 +251,7 @@ STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
         }
       }
 
-      const finalReview = rawReview || getFallbackReview(branch, keyword, courses, highlights, visaTypes, language);
+      const finalReview = rawReview || getFallbackReview(branch, keyword, courses, highlights, visaTypes);
 
       return NextResponse.json(
         { review: finalReview, source: 'ai' },
@@ -251,7 +260,7 @@ STRICTLY FORBIDDEN (never use these AI clichés or punctuation):
     } catch {
       clearTimeout(timeout);
       return NextResponse.json(
-        { review: getFallbackReview(branch, keyword, courses, highlights, visaTypes, language), source: 'fallback_error' },
+        { review: getFallbackReview(branch, keyword, courses, highlights, visaTypes), source: 'fallback_error' },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
     }

@@ -25,7 +25,7 @@ import {
   FileCheck,
   LucideIcon,
 } from 'lucide-react';
-import { getFallbackReview, type KeywordOption, type ReviewLanguage } from '@/lib/reviewFallback';
+import { getFallbackReview, type KeywordOption } from '@/lib/reviewFallback';
 
 import type { TargetAndTransition } from 'framer-motion';
 
@@ -388,7 +388,6 @@ export default function ReviewGeneratorClient() {
   const [selectedVisaTypes, setSelectedVisaTypes] = useState<string[]>([]);
   const [selectedHighlights, setSelectedHighlights] = useState<string[]>([]);
   const [selectedKeywords, setSelectedKeywords] = useState<KeywordOption[]>([]);
-  const [selectedLanguage, setSelectedLanguage] = useState<ReviewLanguage>('en');
   const [reviewText, setReviewText] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copyStatus, setCopyStatus] = useState<string>('Ready to copy');
@@ -407,7 +406,6 @@ export default function ReviewGeneratorClient() {
       highlights = selectedHighlights,
       keywords = selectedKeywords,
       visaTypes = selectedVisaTypes,
-      language: ReviewLanguage = selectedLanguage,
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -442,7 +440,6 @@ export default function ReviewGeneratorClient() {
             visaTypes,
             highlights: effectiveHighlights,
             keywords: keywords.length > 0 ? keywords : ['auto'],
-            language,
           }),
         });
 
@@ -451,9 +448,9 @@ export default function ReviewGeneratorClient() {
           const data = await res.json();
           generated =
             data.review?.trim() ||
-            getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes, language);
+            getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes);
         } else {
-          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes, language);
+          generated = getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes);
         }
 
         const elapsed = Date.now() - startTime;
@@ -467,7 +464,7 @@ export default function ReviewGeneratorClient() {
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         setReviewText(
-          getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes, language),
+          getFallbackReview(branchObj.name, keywordArg, courses, highlights, visaTypes),
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -476,12 +473,12 @@ export default function ReviewGeneratorClient() {
         }
       }
     },
-    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords, selectedVisaTypes, selectedLanguage],
+    [selectedBranch, selectedCourses, selectedHighlights, selectedKeywords, selectedVisaTypes],
   );
 
   /* Auto-generate initial review on mount */
   useEffect(() => {
-    void generateReview('sarthana', [], [], [], [], 'en');
+    void generateReview('sarthana', [], [], [], []);
     return () => {
       abortControllerRef.current?.abort();
     };
@@ -514,20 +511,6 @@ export default function ReviewGeneratorClient() {
     } catch {
       return false;
     }
-  };
-
-  /* ── Review Language Click (Single-Select) ── */
-  const handleLanguageChange = (lang: ReviewLanguage) => {
-    if (lang === selectedLanguage) return;
-    setSelectedLanguage(lang);
-    void generateReview(
-      selectedBranch,
-      selectedCourses,
-      selectedHighlights,
-      selectedKeywords,
-      selectedVisaTypes,
-      lang,
-    );
   };
 
   /* ── Quick Copy Button inside Textarea ── */
@@ -842,39 +825,6 @@ export default function ReviewGeneratorClient() {
                       <AnimatedOptionIcon iconConfig={k.iconConfig} isActive={active} />
                       <span className="font-semibold">{k.label}</span>
                     </motion.button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* ── Section 6: Review Language Preference ── */}
-            <div className="space-y-2">
-              <label className="block text-[11px] sm:text-xs font-bold text-slate-700 uppercase tracking-wider font-sans">
-                6. REVIEW LANGUAGE <span className="text-slate-400 font-normal">(ENGLISH / ગુજરાતી / हिन्दी)</span>
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'en', label: '🇬🇧 English' },
-                    { id: 'gu', label: '🇮🇳 ગુજરાતી' },
-                    { id: 'hi', label: '🇮🇳 हिन्दी' },
-                  ] as const
-                ).map((lang) => {
-                  const active = selectedLanguage === lang.id;
-                  return (
-                    <button
-                      key={lang.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => handleLanguageChange(lang.id)}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all active:scale-95 cursor-pointer min-h-[44px] ${
-                        active
-                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                          : 'bg-slate-50/80 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span>{lang.label}</span>
-                    </button>
                   );
                 })}
               </div>
